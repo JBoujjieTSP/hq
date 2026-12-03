@@ -142,3 +142,7 @@ Without it, Claude reads the raw notes.
 
 Workers only run after you approve a task. They can edit that project's files but can't commit, push, post, email,
 delete or spend.
+
+## License
+
+[MIT](LICENSE). Use it, change it, share it.
