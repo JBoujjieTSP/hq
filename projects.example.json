@@ -1,0 +1,28 @@
+{
+  "projects": [
+    {
+      "name": "my-app",
+      "title": "My App",
+      "path": "~/my-app",
+      "color": "#5b8cff",
+      "stage": "building",
+      "links": [
+        {"label": "Dev server", "url": "http://127.0.0.1:3000", "port": 3000}
+      ],
+      "actions": [
+        {"id": "dev", "label": "dev server", "kind": "server", "port": 3000, "start": "npm run dev", "log": "dev.log"}
+      ],
+      "jobs": []
+    },
+    {
+      "name": "website",
+      "title": "Website",
+      "path": "~/website",
+      "color": "#b48cff",
+      "stage": "idea",
+      "links": [],
+      "actions": [],
+      "jobs": []
+    }
+  ]
+}

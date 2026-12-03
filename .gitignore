@@ -1,0 +1,10 @@
+data/
+__pycache__/
+*.pyc
+.DS_Store
+projects.json
+allowances.json
+post_worker.md
+stt/
+tts/
+app/build/

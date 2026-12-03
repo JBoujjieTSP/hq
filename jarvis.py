@@ -1,0 +1,358 @@
+"""Jarvis: the manager over every HQ project, with one project manager (PM) per project and worker agents under each PM.
+
+Cost model (the user is on Claude Pro):
+  * watch()     free: rule-based checks of HQ's own state every 5 min (failed jobs, posts needing you, limits, heat).
+  * digest()    free: a helper AI (ask-ai: Gemini -> OpenRouter -> local Ollama) condenses a project's logs/git/jobs.
+                Projects marked "private" in projects.json use local Ollama only.
+  * brief()     one Claude call (Sonnet, no tools) over all digests: briefing, stage updates, which PMs to run.
+  * pm_run()    one Claude call per project: read-only tools + tests + `hq log`/`hq stage` (the "small things"),
+                proposes bigger tasks for the user to approve. Never edits code.
+  * work()      runs only after the user approves a task: a Claude worker that may edit the project's files,
+                but cannot push, post, email, delete or spend.
+Automatic Claude runs are skipped when Claude usage is above the limits in data/jarvis/config.json.
+"""
+import json
+import re
+import shutil
+import subprocess
+import threading
+import time
+from datetime import datetime
+
+H = None          # the running hq module (bound by hq.serve / hq.main)
+STAGES = ["idea", "building", "beta", "live"]
+LOCK = threading.Lock()
+DEFAULTS = {"daily_at": "08:30", "catchup_hours": 3, "max_5h": 70, "max_week": 80, "manual_max_5h": 90, "auto_pm_max": 2, "max_parallel": 2}
+PM_TOOLS = ["Read", "Grep", "Glob", "Bash(git status*)", "Bash(git log*)", "Bash(git diff*)", "Bash(git show*)",
+            "Bash(ls *)", "Bash(wc *)", "Bash(hq log *)", "Bash(hq stage *)", "Bash(hq actions *)",
+            "Bash(uv run pytest*)", "Bash(uv run python -m pytest*)", "Bash(pytest*)", "Bash(npm test*)"]
+WORK_TOOLS = ["Read", "Grep", "Glob", "Edit", "Write", "MultiEdit", "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)",
+              "Bash(ls *)", "Bash(mkdir *)", "Bash(uv run pytest*)", "Bash(uv run python -m pytest*)", "Bash(pytest*)",
+              "Bash(npm test*)", "Bash(npm run build*)", "Bash(npm run lint*)", "Bash(hq log *)"]
+NEVER = ["Bash(git push*)", "Bash(git reset*)", "Bash(git checkout*)", "Bash(rm *)", "Bash(curl *)", "Bash(wget *)",
+         "Bash(*outreach*)", "Bash(*send*)", "Bash(hq postq*)", "Bash(hq run*)", "Bash(hq start*)",
+         "Bash(hq stop*)", "WebFetch", "mcp__claude-in-chrome"]
+
+
+def bind(mod):
+    global H, JD, PMD, AG
+    H = mod
+    JD, PMD, AG = H.DATA / "jarvis", H.DATA / "pm", H.ROOT / "agents"
+    JD.mkdir(parents=True, exist_ok=True); PMD.mkdir(parents=True, exist_ok=True)
+
+
+def now(): return datetime.now().strftime("%Y-%m-%d %H:%M")
+def cfg(): return {**DEFAULTS, **H._read_json(JD / "config.json", {})}
+def _reg(name): return next((p for p in H.load_projects() if p["name"] == name), None)
+
+
+# ─── budget ───────────────────────────────────────────────────────
+def budget_ok(manual=False):
+    rl = H._read_json(H.CLAUDE_USAGE, {}).get("rate_limits") or {}
+    c, t = cfg(), time.time()
+    for key, lim, nm in (("five_hour", c["manual_max_5h"] if manual else c["max_5h"], "5-hour"),
+                         ("seven_day", 95 if manual else c["max_week"], "weekly")):
+        w = rl.get(key) or {}
+        if (w.get("resets_at") or 0) > t and (w.get("used_percentage") or 0) >= lim:
+            return False, f"Claude {nm} usage is {round(w['used_percentage'])}% (limit {lim}%)"
+    return True, ""
+
+
+# ─── runs (one agent per project at a time, a few in parallel overall) ──
+def runs():
+    r = H._read_json(JD / "runs.json", {})
+    live = {}
+    for k, v in r.items():
+        try:
+            H.os.kill(v["pid"], 0); live[k] = v
+        except (OSError, KeyError, TypeError):
+            pass
+    return live
+
+
+def _start(key, kind, label, fn):
+    with LOCK:
+        r = runs()
+        if key in r: return f"{label} is already running"
+        if len(r) >= cfg()["max_parallel"]: return "two agents are already running; try again when one finishes"
+        r[key] = {"kind": kind, "label": label, "pid": H.os.getpid(), "started": now()}
+        H._write_json(JD / "runs.json", r)
+
+    def go():
+        try:
+            fn()
+        except Exception as e:  # never let a thread die silently
+            H.shared_append(key if key != "jarvis" else "hq", {"at": now()[5:], "sid": "jarvis", "where": "jarvis",
+                                                                "ask": f"{label} failed", "did": f"{type(e).__name__}: {e}"[:300]})
+        finally:
+            with LOCK:
+                r2 = H._read_json(JD / "runs.json", {}); r2.pop(key, None); H._write_json(JD / "runs.json", r2)
+            H._CACHE["t"] = 0
+    threading.Thread(target=go, daemon=True).start()
+    return f"{label} started"
+
+
+def _claude(prompt, cwd, tools, disallow=None, mode=None, timeout=1200):
+    claude = shutil.which("claude", path=H.EXTRA_PATH) or "claude"
+    cmd = [claude, "-p", prompt, "--output-format", "json", "--model", "sonnet"]
+    cmd += ["--allowedTools", *tools] if tools else []
+    cmd += ["--disallowedTools", *(disallow or NEVER)]
+    if mode: cmd += ["--permission-mode", mode]
+    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=H._env(), stdin=subprocess.DEVNULL)
+    try:
+        return json.loads(r.stdout).get("result") or ""
+    except ValueError:
+        return (r.stdout or r.stderr or "")[-2000:]
+
+
+def _json_out(text):
+    m = re.search(r"```json\s*(\{.*?\})\s*```", text, re.S) or re.search(r"(\{.*\})", text, re.S)
+    try:
+        return json.loads(m.group(1)) if m else None
+    except ValueError:
+        return None
+
+
+# ─── free parts: watch + gather + digest ──────────────────────────
+def watch():
+    """Rule-based problem check over HQ's own state. Free. Returns the active alerts."""
+    st = H.state(); found = {}
+    v = st["vitals"]
+    if (v.get("speed_limit") or 100) < 100:
+        found["mac:hot"] = ("hq", f"The Mac is throttling ({v['speed_limit']}% speed)")
+    for a in st.get("allowances", []):
+        if a.get("cap") and a.get("used") is not None and a["used"] >= a["cap"]:
+            found[f"limit:{a['id']}"] = (a.get("project") or "hq", f"{a['label']} limit reached ({a['used']}/{a['cap']})")
+    for p in st["projects"]:
+        for j in p["jobs"]:
+            if j["state"] != "off" and j.get("exit") not in (None, "0", "-", ""):
+                found[f"job:{p['name']}:{j['id']}"] = (p["name"], f"{j['title']} last exited with code {j['exit']}")
+        for e in (p.get("postq") or {}).get("queue", []):
+            if e["status"] in ("needs-you", "failed"):
+                found[f"pq:{e['clip']}"] = (p["name"], f"Post queue: {e.get('title') or e['clip']} is {e['status']}")
+        for t in tasks(p["name"]):
+            if t["status"] == "blocked":
+                found[f"task:{p['name']}:{t['id']}"] = (p["name"], f"Task blocked: {t['title']}")
+    for h in st.get("helpers", []):
+        if h.get("fail"):
+            found[f"helper:{h['name']}"] = ("hq", f"Helper AI {h['name']} failing: {h['fail']}")
+    old = H._read_json(JD / "alerts.json", {})
+    out = {}
+    for k, (proj, text) in found.items():
+        out[k] = {"project": proj, "text": text, "first": old.get(k, {}).get("first") or now(), "last": now()}
+    H._write_json(JD / "alerts.json", out)
+    return out
+
+
+def gather(name):
+    """Everything a manager needs to know about a project, from local files only."""
+    st = next((p for p in H.state()["projects"] if p["name"] == name), None); reg = _reg(name)
+    if not st or not reg: return ""
+    L = [f"# {st['title']} ({name})", f"stage: {st['stage']} · status: {st['status']} · folder: {st['path']}"]
+    if st["flags"]: L.append("flags: " + ", ".join(st["flags"]))
+    if st["jobs"]: L.append("jobs: " + "; ".join(f"{j['title']}={j['state']}" + (f" exit {j['exit']}" if j.get("exit") not in (None, "0") else "") for j in st["jobs"]))
+    if st["quotas"]: L.append("limits: " + "; ".join(f"{q['label']} {q['used']}/{q['cap']}" for q in st["quotas"] if q.get("cap")))
+    if st.get("postq"): L.append(f"post queue: {len(st['postq']['queue'])} queued, {len(st['postq']['candidates'])} approved clips waiting")
+    al = [a["text"] for a in H._read_json(JD / "alerts.json", {}).values() if a["project"] == name]
+    if al: L.append("alerts: " + "; ".join(al))
+    L.append("\n## Recent work (shared log, newest first)")
+    for e in st["shared"][:12]:
+        L.append(f"- {e['at']} [{e['where']}] {e['ask']}" + (f" → {e['did']}" if e.get("did") else ""))
+    if (reg["dir"] / ".git").exists():
+        for title, args in (("git log", ["log", "--oneline", "-8"]), ("git status", ["status", "--short"])):
+            try:
+                o = subprocess.run(["git", *args], cwd=reg["dir"], capture_output=True, text=True, timeout=8).stdout.strip()
+                if o: L.append(f"\n## {title}\n" + "\n".join(o.splitlines()[:20]))
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+    return "\n".join(L)[:9000]
+
+
+def digest(name):
+    """A helper AI condenses gather() for the manager. Free; falls back to the raw text."""
+    raw = gather(name); reg = _reg(name) or {}
+    ask = shutil.which("ask-ai", path=H.EXTRA_PATH)
+    if not ask or not raw: return raw
+    args = [ask] + (["--private"] if reg.get("private") else []) + [
+        "Condense this project status for its project manager in at most 12 short lines: what changed recently, "
+        "what is running or broken, open threads, risks. Facts only, no advice, no preamble."]
+    try:
+        r = subprocess.run(args, input=raw, capture_output=True, text=True, timeout=240, env=H._env())
+        out = (r.stdout or "").strip()
+        return out if out and "all backends failed" not in out else raw
+    except (OSError, subprocess.TimeoutExpired):
+        return raw
+
+
+# ─── tasks (per-project backlog) ──────────────────────────────────
+def tasks(name): return H._read_json(PMD / f"{name}.tasks.json", [])
+def _save_tasks(name, ts): H._write_json(PMD / f"{name}.tasks.json", ts[-60:])
+def report(name): return H._read_json(PMD / f"{name}.report.json", {})
+
+
+def set_task(name, tid, status, note=""):
+    ts = tasks(name)
+    for t in ts:
+        if t["id"] == tid:
+            t["status"] = status; t["updated"] = now()
+            if note: t["note"] = note[:600]
+            _save_tasks(name, ts)
+            return t
+    return None
+
+
+# ─── project manager ──────────────────────────────────────────────
+def pm_run(name, goal="", why="manual"):
+    reg = _reg(name)
+    if not reg: return "no such project"
+    ok, msg = budget_ok(manual=why == "manual")
+    if not ok: return msg + "; the manager will wait"
+    title = reg.get("title", name)
+
+    def job():
+        open_t = [t for t in tasks(name) if t["status"] not in ("done", "rejected")]
+        notes = (PMD / f"{name}.md").read_text() if (PMD / f"{name}.md").exists() else "(none yet)"
+        prompt = (AG / "pm.md").read_text().format(
+            title=title, name=name, stage=reg.get("stage", "idea"), stages=" → ".join(STAGES),
+            goal=goal or "(no specific goal: review the project and decide the most useful next steps)",
+            digest=digest(name), notes=notes[-4000:],
+            backlog="\n".join(f"- [{t['status']}] #{t['id']} {t['title']}" for t in open_t) or "(empty)")
+        out = _claude(prompt, reg["dir"], PM_TOOLS, timeout=1200)
+        j = _json_out(out) or {"summary": out[:800] or "The manager returned nothing.", "tasks": []}
+        ts = tasks(name); nid = max([t["id"] for t in ts] or [0]) + 1
+        for t in (j.get("tasks") or [])[:6]:
+            if not t.get("title"): continue
+            ts.append({"id": nid, "title": str(t["title"])[:200], "why": str(t.get("why", ""))[:400],
+                       "size": t.get("size", "small"), "status": "proposed", "created": now(), "goal": goal[:200]}); nid += 1
+        _save_tasks(name, ts)
+        if j.get("notes"): (PMD / f"{name}.md").write_text(str(j["notes"])[:6000])
+        if j.get("stage") in STAGES and j["stage"] != reg.get("stage"):
+            set_stage(name, j["stage"], f"manager: {j.get('stage_reason', '')}")
+        H._write_json(PMD / f"{name}.report.json", {"at": now(), "goal": goal, "summary": j.get("summary", ""),
+                                                    "did": j.get("did", []), "blocked": j.get("blocked", []),
+                                                    "ask_user": j.get("ask_user", ""), "why": why})
+        H.shared_append(name, {"at": now()[5:], "sid": "pm", "where": "manager",
+                               "ask": f"Manager review{': ' + goal[:120] if goal else ''}",
+                               "did": str(j.get("summary", ""))[:300]})
+    return _start(name, "pm", f"{title} manager", job)
+
+
+def work(name, tid):
+    reg = _reg(name); t = next((t for t in tasks(name) if t["id"] == tid), None)
+    if not reg or not t: return "no such task"
+    if t["status"] not in ("approved", "blocked"): return "approve the task first"
+    ok, msg = budget_ok(manual=True)
+    if not ok: return msg
+    title = reg.get("title", name)
+
+    def job():
+        set_task(name, tid, "doing")
+        prompt = (AG / "worker.md").read_text().format(title=title, task=t["title"], why=t.get("why", ""),
+                                                        notes=((PMD / f"{name}.md").read_text()[-3000:] if (PMD / f"{name}.md").exists() else ""))
+        out = _claude(prompt, reg["dir"], WORK_TOOLS, mode="acceptEdits", timeout=1800)
+        j = _json_out(out) or {"done": False, "summary": out[:600] or "no output"}
+        set_task(name, tid, "done" if j.get("done") else "blocked", str(j.get("summary", ""))[:600])
+        H.shared_append(name, {"at": now()[5:], "sid": "worker", "where": "worker", "ask": f"Task #{tid}: {t['title'][:120]}",
+                               "did": str(j.get("summary", ""))[:300] + (f" · files: {', '.join(j.get('files_changed', [])[:6])}" if j.get("files_changed") else "")})
+    return _start(name, "worker", f"{title} worker (#{tid})", job)
+
+
+def set_stage(name, stage, why=""):
+    reg = json.loads(H.REG.read_text())
+    for p in reg["projects"]:
+        if p["name"] == name and stage in STAGES and p.get("stage") != stage:
+            old = p.get("stage", "idea"); p["stage"] = stage
+            H.REG.write_text(json.dumps(reg, indent=2) + "\n")
+            H.shared_append(name, {"at": now()[5:], "sid": "jarvis", "where": "jarvis", "ask": f"Stage {old} → {stage}", "did": why[:300]})
+
+
+# ─── Jarvis ───────────────────────────────────────────────────────
+def brief(why="manual"):
+    ok, msg = budget_ok(manual=why == "manual")
+    if not ok:
+        H._write_json(JD / "brief.json", {**H._read_json(JD / "brief.json", {}), "skipped": f"{now()}: {msg}"})
+        return msg + "; check-in skipped"
+
+    def job():
+        alerts = watch()
+        names = [p["name"] for p in H.load_projects()]
+        dig = {}
+        th = [threading.Thread(target=lambda n=n: dig.__setitem__(n, digest(n))) for n in names]
+        for x in th: x.start()
+        for x in th: x.join(300)
+        blocks = []
+        for p in H.load_projects():
+            n = p["name"]; rep = report(n)
+            open_t = [t for t in tasks(n) if t["status"] in ("proposed", "approved", "doing", "blocked")]
+            blocks.append(f"## {p['title']} ({n}) — stage {p.get('stage', 'idea')}\n{dig.get(n, '')}\n"
+                          f"last manager report: {rep.get('at', 'never')} {rep.get('summary', '')}\n"
+                          f"open tasks: " + ("; ".join(f"#{t['id']} [{t['status']}] {t['title']}" for t in open_t) or "none"))
+        prompt = (AG / "jarvis.md").read_text().format(
+            today=datetime.now().strftime("%A %d %B %Y, %H:%M"), stages=" → ".join(STAGES),
+            alerts="\n".join(f"- [{a['project']}] {a['text']}" for a in alerts.values()) or "none",
+            projects="\n\n".join(blocks))
+        out = _claude(prompt, H.ROOT, None, disallow=["Bash", "Edit", "Write", "WebFetch", "WebSearch", "mcp__claude-in-chrome"], timeout=900)
+        j = _json_out(out) or {"headline": "Briefing could not be parsed.", "spoken": "", "projects": [], "raw": out[:1500]}
+        j["at"] = now(); j["why"] = why
+        H._write_json(JD / "brief.json", j)
+        (JD / "history").mkdir(exist_ok=True)
+        (JD / "history" / f"{datetime.now():%Y-%m-%d_%H%M}.json").write_text(json.dumps(j, indent=1))
+        for pj in j.get("projects", []):
+            if pj.get("stage") in STAGES and pj.get("name"):
+                set_stage(pj["name"], pj["stage"], f"Jarvis: {pj.get('stage_reason', '')}")
+        if why == "daily":   # the daily check-in may hand a couple of projects to their managers
+            for pj in [p for p in j.get("projects", []) if p.get("needs_pm")][:cfg()["auto_pm_max"]]:
+                threading.Thread(target=lambda n=pj["name"], g=pj.get("pm_goal", ""): (time.sleep(5), pm_run(n, g, "daily")), daemon=True).start()
+    return _start("jarvis", "jarvis", "Jarvis check-in", job)
+
+
+def delegate(goal):
+    """Route a goal to the right project's manager. Name match first, then a free helper AI."""
+    goal = goal.strip()
+    if not goal: return "What should I do?"
+    ps = H.load_projects(); low = " " + re.sub(r"[^a-z0-9 ]", " ", goal.lower()) + " "
+    hit = [p for p in ps if f" {p['name'].replace('-', ' ')} " in low or f" {p['title'].lower().replace(chr(39), '')} " in low.replace(chr(39), "")
+           or any(len(w) > 3 and f" {w} " in low for w in re.sub(r"[^a-z ]", "", p["title"].lower()).split())]
+    if len(hit) != 1:
+        ask = shutil.which("ask-ai", path=H.EXTRA_PATH)
+        if ask:
+            menu = "\n".join(f"{p['name']}: {p['title']}" for p in ps)
+            try:
+                r = subprocess.run([ask, "--use", "openrouter", f"Which project does this request belong to? Reply with ONLY the project id, or 'none'.\nProjects:\n{menu}\nRequest: {goal}"],
+                                   capture_output=True, text=True, timeout=120, env=H._env(), stdin=subprocess.DEVNULL)
+                pick = (r.stdout or "").strip().split()[0].strip("`'\".").lower() if r.stdout.strip() else ""
+                hit = [p for p in ps if p["name"] == pick]
+            except (OSError, subprocess.TimeoutExpired, IndexError):
+                hit = []
+    if len(hit) != 1:
+        return "Which project is that for? Say the project name with the request."
+    p = hit[0]
+    res = pm_run(p["name"], goal, "manual")
+    return f"Handed to the {p['title']} manager. " + ("It's working on it." if res.endswith("started") else res)
+
+
+def summary():
+    """What the hub shows."""
+    b = H._read_json(JD / "brief.json", {})
+    return {"brief": b, "alerts": list(H._read_json(JD / "alerts.json", {}).values()), "runs": runs(), "config": cfg()}
+
+
+def scheduler():
+    last_watch = 0
+    while True:
+        try:
+            t = time.time()
+            if t - last_watch > 300:
+                watch(); last_watch = t
+            c, d = cfg(), datetime.now()
+            hh, mm = map(int, c["daily_at"].split(":"))
+            done = H._read_json(JD / "daily.json", {}).get("date")
+            due = d.replace(hour=hh, minute=mm, second=0, microsecond=0)
+            if d >= due and done != d.strftime("%Y-%m-%d"):
+                # catch up a missed check-in (Mac asleep at 08:30) only within a few hours; later than that, wait for tomorrow
+                late = (d - due).total_seconds() > c["catchup_hours"] * 3600
+                H._write_json(JD / "daily.json", {"date": d.strftime("%Y-%m-%d"),
+                                                  "result": "skipped: too late to catch up" if late else brief("daily")})
+        except Exception:
+            pass
+        time.sleep(60)

@@ -1,0 +1,8 @@
+{
+  "_help": "Limits shown on the hub. kind: claude (from the Claude Code status line) | counter (your scripts call: hq use <id> [n]). reset: local | utc | pacific.",
+  "allowances": [
+    {"id": "claude_5h", "label": "Claude 5-hour window", "kind": "claude", "window": "five_hour", "cap": 100, "unit": "%"},
+    {"id": "claude_week", "label": "Claude weekly limit", "kind": "claude", "window": "seven_day", "cap": 100, "unit": "%"},
+    {"id": "example_api", "label": "Example API calls", "kind": "counter", "cap": 100, "reset": "local", "note": "scripts run: hq use example_api"}
+  ]
+}
