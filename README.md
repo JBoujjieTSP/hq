@@ -6,12 +6,14 @@ A local, Jarvis-style hub for all your projects, built for macOS and [Claude Cod
   built-out it is (`idea → building → beta → live`). Hover a sphere to see the Claude sessions working on it.
 - **Jarvis + project managers:** a free rule-based watcher, a daily check-in, and a manager agent per project.
   Managers propose tasks; nothing changes until you approve it on the hub.
+- **Agents desk (/desk):** one box to tell any project's manager anything, one list of what needs you across
+  projects, and a page per project with its results, queue, standing orders and controls. Clicking a project on the hub opens it.
 - **Agent folders:** each manager lives in `<project>/agent/` (ROLE.md for your standing orders, notes, tasks,
   inbox/, outbox/). Drop a request in the inbox (or `hq inbox <project> "..."`) and the hub runs the manager in the
   background within a minute, no Claude window needed. New failed jobs or blocked tasks go to the inbox on their own.
 - **Voice:** push to talk (hold Space or the mic button). Whisper runs on your Mac; replies use Kokoro, an open-source
   neural voice that also runs on your Mac.
-- **Controls:** start and stop each project's jobs and servers, chat with Claude in a project's folder, and a shared
+- **Controls:** start and stop each project's jobs and servers, and a shared
   work log that every Claude session on a project can read.
 - **Looks:** themes (Jarvis, Iron, Matrix, Dark, Tactical, Light), matrix rain, and a particle mist around the
   nucleus that reacts to Jarvis's voice. FX safeguards cut CPU when the window isn't in front.
@@ -122,7 +124,6 @@ Each entry in `projects.json` can have these fields:
 | `jobs` | launchd jobs to start and stop: `{"id", "label", "title"}` where `label` is the LaunchAgent label |
 | `flags` | `{"file", "label"}`: shows a warning tag (e.g. PAUSED) while that file exists in the project |
 | `private` | `true` = Jarvis's helper digest of this project stays on local Ollama |
-| `chat` | `"full"` = the hub chat's Claude can edit files and run commands without asking (sudo, `rm -rf` on / or ~, and force-push are blocked) |
 
 New folders (or links) in `~/Desktop/Claude Start` are registered automatically by the Claude Code hooks. List names to skip in a top-level `"autosync_ignore": [...]` in projects.json.
 
