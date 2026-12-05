@@ -34,6 +34,8 @@ button:active{transform:translateY(2px);box-shadow:inset 0 2px 4px var(--drop),0
 button.warn{--bc:var(--amb)} button.stop{--bc:var(--red)}
 button:disabled{opacity:.4;cursor:wait}
 button.flash{animation:flash .6s 4}
+/* clicking an atom zooms into it, then its desk page opens (the desk finishes the zoom) */
+.zoom{position:fixed;inset:var(--hdr,0px) 0 0 0;z-index:100;pointer-events:none}   /* below the top bar, which stays put */
 @keyframes flash{50%{box-shadow:0 0 0 3px var(--bc),0 0 24px var(--bc)}}
 input,textarea{font:16px var(--body);color:var(--txt);background:var(--surface);border:1px solid var(--line2);border-radius:7px;padding:8px 10px;width:100%;
   box-shadow:inset 0 2px 6px var(--drop)}
@@ -52,15 +54,6 @@ body.eco header,body.rain header{-webkit-backdrop-filter:none;backdrop-filter:no
   transform:translateX(-50%) perspective(420px) rotateX(48deg);transition:opacity 1.2s,text-shadow 1.2s,letter-spacing 1.2s}
 #credits.on{opacity:.9;letter-spacing:.75em;text-shadow:0 0 12px var(--glowc),0 0 28px var(--glowc)}
 .logo{cursor:default;user-select:none;-webkit-user-select:none}
-.logo{font:700 22px var(--hud);letter-spacing:.45em;color:var(--cy);text-shadow:0 0 14px var(--glowc),0 2px 0 color-mix(in srgb,var(--cy) 30%,transparent)}
-.clock{font:500 15px var(--hud);color:var(--mute);letter-spacing:.12em}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
-.chip{font:500 11px var(--hud);letter-spacing:.1em;padding:5px 10px;border:1px solid var(--line2);border-radius:20px;color:var(--mute);
-  background:color-mix(in srgb,var(--surface) 70%,transparent);box-shadow:inset 0 2px 5px var(--drop),0 1px 0 color-mix(in srgb,var(--hi) 6%,transparent)}
-.chip b{color:var(--txt);font-weight:700}
-.chip.hot{border-color:color-mix(in srgb,var(--amb) 60%,transparent);color:var(--amb)} .chip.hot b{color:var(--amb)}
-.deskbtn{font:600 12px var(--hud);letter-spacing:.18em;color:var(--cy);text-decoration:none;border:1px solid var(--line2);border-radius:16px;padding:6px 13px;
-  background:color-mix(in srgb,var(--cy) 10%,transparent);box-shadow:0 0 12px -4px var(--glowc);display:inline-flex;align-items:center;gap:7px}
 .deskbtn b{font:700 11px var(--hud);letter-spacing:0;color:var(--bg);background:var(--amb);border-radius:10px;padding:1px 7px}
 .deskbtn b:empty{display:none}
 .themes{display:flex;gap:2px;padding:3px;border:1px solid var(--line2);border-radius:20px;background:color-mix(in srgb,var(--surface) 70%,transparent);box-shadow:inset 0 2px 6px var(--drop)}
@@ -265,7 +258,7 @@ body.idle *,body.idle::before{animation-play-state:paused!important}
 <header>
   <div class="logo" id="logo">H.Q.</div>
   <div class="clock" id="clock">--:--:--</div>
-  <a class="deskbtn" id="deskbtn" href="/desk" title="Agents desk: talk to every project's manager, approve their work, read results">Desk<b id="deskn"></b></a>
+  <a class="navbtn deskbtn" id="deskbtn" href="/desk" title="Agents desk: talk to every project's manager, approve their work, read results">Desk<b id="deskn"></b></a>
   <div class="chips" id="vitals"></div>
   <div class="themes" id="themes" role="group" aria-label="Theme"></div>
   <div class="vsel bgsel" title="Background animation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 4 3-3 6 5"/><circle cx="8" cy="7" r="1.6"/><path d="M3 4h18v16H3z"/></svg><select id="bgsel" aria-label="Background animation"></select></div>
@@ -308,9 +301,8 @@ body.idle *,body.idle::before{animation-play-state:paused!important}
   <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>
 <div class="vcap" id="vcap" aria-live="polite"></div>
 
+<script src="/bar.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let S = null, sel = null;   // "jarvis" when the core is open
 
@@ -323,8 +315,9 @@ async function api(path, body){
 /* ── sticky top bar: keep jump-to targets clear of it, whatever its height (it wraps on phones) ── */
 const PHONE = matchMedia("(max-width:700px)");
 (() => { const hdr = document.querySelector("header"), slim = $("slimbar");
-  const fit = () => document.documentElement.style.setProperty("--hdr", (PHONE.matches ? slim.offsetHeight : hdr.offsetHeight) + "px");
-  addEventListener("resize", fit); PHONE.addEventListener("change", fit); fit();
+  const fit = () => { document.documentElement.style.setProperty("--hdr", (PHONE.matches ? slim.offsetHeight : hdr.offsetHeight) + "px");
+    store.set("hq.barh", hdr.offsetHeight); };   // the desk copies this height so switching pages doesn't jump
+  new ResizeObserver(fit).observe(hdr); PHONE.addEventListener("change", fit);
   new IntersectionObserver(([e]) => {   // the slim bar shows only once the full bar has scrolled off
     const past = !e.isIntersecting; document.body.classList.toggle("pastbar", past);
     slim.setAttribute("aria-hidden", String(!past)); $("slimtop").tabIndex = past ? 0 : -1;
@@ -351,10 +344,6 @@ function setTheme(t){
   RD.key = ""; WS.sprite = null; RAIN.color = null; if (RAIN.ctx && BG.mode === "rain") RAIN.ctx.clearRect(0, 0, RAIN.c.width, RAIN.c.height); if (S) renderRadar(S.projects);
 }
 
-function tick(){ const d = new Date(), tm = d.toLocaleTimeString([], {hour12:false});
-  $("clock").textContent = d.toLocaleDateString(undefined,{weekday:"short",day:"2-digit",month:"short"}).toUpperCase() + "  " + tm;
-  const sc = $("slimclock"); if (sc) sc.textContent = tm; }
-setInterval(tick, 1000); tick();
 
 function localLink(url){ // on the phone, 127.0.0.1:PORT means "this Mac over Tailscale"
   const h = location.hostname;
@@ -362,23 +351,7 @@ function localLink(url){ // on the phone, 127.0.0.1:PORT means "this Mac over Ta
   const u = new URL(url); return `https://${h}:${u.port}${u.pathname}`;
 }
 
-function renderVitals(v){
-  const chip = (l, val, hot) => `<span class="chip${hot?" hot":""}">${l} <b>${esc(val)}</b></span>`;
-  $("vitals").innerHTML =
-    chip("CPU", v.cpu_pct + "%", v.cpu_pct > 85) +
-    chip("MEM FREE", v.mem_free == null ? "?" : v.mem_free + "%", v.mem_free != null && v.mem_free < 15) +
-    chip("SWAP", v.swap_used == null ? "?" : `${v.swap_used}/${v.swap_total}G`, v.swap_total && v.swap_used / v.swap_total > .8) +
-    claudeChips() +
-    chip("THERMAL", v.speed_limit < 100 ? `THROTTLED ${v.speed_limit}%` : "NOMINAL", v.speed_limit < 100) + fxChip();
-}
-
-function claudeChips(){
-  return (S.allowances || []).filter(a => a.id.startsWith("claude_")).map(a => {
-    const nm = a.id === "claude_5h" ? "CLAUDE 5H" : "CLAUDE WK";
-    return `<span class="chip${(a.used ?? 0) >= 80 ? " hot" : ""}">${nm} <b>${a.used == null ? "?" : a.used + "%"}</b>${a.resets ? " ↻" + esc(a.resets) : ""}</span>`;
-  }).join("");
-}
-
+function renderVitals(v){ $("vitals").innerHTML = barChips(v, S.allowances) + fxChip(); }
 function renderAllow(list){
   $("allow").innerHTML = list.map(a => {
     const f = a.cap && a.used != null ? Math.min(1, a.used / a.cap) : 0, cls = f >= 1 ? "red" : f >= .8 ? "amb" : "";
@@ -524,7 +497,7 @@ function renderRadar(ps){
     const o = RD.orbit[p.name] || (RD.orbit[p.name] = {ang: -Math.PI/2 + i*2*Math.PI/ps.length, r: orbitTarget(p)});
     const N = {p, i, el, o, col:pcol(p), nr, body:q(".body"), orb:q(".orb"), shadow:q(".shadow"), link:q(".link"), pm:q(".pmnode"), porbit:q(".porbit"), satG:q(".sats"), sats:[]};
     buildSats(N);
-    const open = () => location.assign("/desk#" + encodeURIComponent(p.name)); // projects open in the Agents desk
+    const open = () => zoomTo(N.body, pcol(p), "/desk#" + encodeURIComponent(p.name)); // projects open in the Agents desk
     const openPM = e => { e.stopPropagation(); if (performance.now() - RD.dragEnd > 250) open(); };
     N.pm.addEventListener("click", openPM);
     N.pm.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPM(e); } });
@@ -993,6 +966,18 @@ function renderTicker(){
   if ($("ticker").dataset.h !== html) { $("ticker").innerHTML = html; $("ticker").dataset.h = html; }
 }
 
+function zoomTo(el, col, url){ // zoom into the atom, then open its page
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return location.assign(url);
+  const z = document.body.appendChild(document.createElement("div")); z.className = "zoom";
+  const r = el.getBoundingClientRect(), b = z.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2 - b.top;
+  const at = `at ${x}px ${y}px`, R = Math.hypot(Math.max(x, b.width - x), Math.max(y, b.height - y)), o = {duration:600, easing:"cubic-bezier(.6,0,.3,1)", fill:"forwards"};
+  z.style.background = `radial-gradient(circle ${at},color-mix(in srgb,${col} 45%,var(--bg)),var(--bg) 60%)`;
+  z.animate([{clipPath:`circle(${r.width / 2}px ${at})`}, {clipPath:`circle(${R}px ${at})`}], o);
+  const m = document.querySelector("main"); m.style.transformOrigin = `${x}px ${y + b.top + scrollY - m.offsetTop}px`;
+  m.animate([{transform:"none"}, {transform:"scale(3)", opacity:.3}], o);
+  store.set("hq.zoom", col); setTimeout(() => location.assign(url), 560);
+}
+addEventListener("pageshow", e => { if (e.persisted) { document.querySelectorAll(".zoom").forEach(z => z.remove()); document.querySelector("main").getAnimations().forEach(a => a.cancel()); } }); // back button
 function deskCount(){ // what is waiting on the user in the Agents desk: questions, tasks to approve, stuck tasks
   const b = $("deskbtn"); if (S.viewer) { b.style.display = "none"; return; }
   const n = S.projects.reduce((a, p) => { const pm = p.pm || {}, r = pm.report || {};

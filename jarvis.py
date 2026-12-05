@@ -505,7 +505,7 @@ def _md_title(f):
 
 def desk():
     r = runs(); ok, why = budget_ok()
-    st = {p["name"]: p for p in H.state()["projects"]}; out = []
+    full = H.state(); st = {p["name"]: p for p in full["projects"]}; out = []
     for p in H.load_projects():
         n = p["name"]; d = adir(n)
         ob = sorted((d / "outbox").glob("*.md"))[-12:]
@@ -518,7 +518,7 @@ def desk():
             "outbox": [{"file": f.name, "title": _md_title(f), "body": f.read_text(errors="ignore")[:6000]} for f in reversed(ob)],
             "tasks": tasks(n)[-30:], "report": report(n),
             **{k: st.get(n, {}).get(k) for k in ("status", "path", "flags", "links", "jobs", "actions", "quotas", "postq", "shared")}})
-    return {"projects": out, "alerts": list(H._read_json(JD / "alerts.json", {}).values()),
+    return {"projects": out, "vitals": full["vitals"], "allowances": [a for a in full.get("allowances", []) if a["id"].startswith("claude_")], "alerts": list(H._read_json(JD / "alerts.json", {}).values()),
             "budget": {"ok": ok, "why": why}, "now": now()}
 
 

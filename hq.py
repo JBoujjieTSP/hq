@@ -1066,7 +1066,8 @@ class Hub(http.server.BaseHTTPRequestHandler):
             secure = "" if (self.headers.get("Host") or "").startswith(("127.0.0.1", "localhost")) else "; Secure"
             return self._send(303, "", "text/plain", {"Location": "/", "Set-Cookie":
                               f"hq={tok}; HttpOnly; SameSite=Lax; Path=/; Max-Age={365 * 86400}{secure}"})
-        if u.path == "/theme.css": return self._send(200, (ROOT / "theme.css").read_bytes(), "text/css")
+        if u.path in ("/theme.css", "/bar.js"):   # shared by the hub and the desk; no personal data
+            return self._send(200, (ROOT / u.path[1:]).read_bytes(), "text/css" if u.path.endswith("css") else "text/javascript")
         if not _token_ok(self._tok()):
             page = u.path in ("/", "/desk")
             return self._send(200 if page else 401, LOGIN_HTML % "" if page else {"error": "login"},

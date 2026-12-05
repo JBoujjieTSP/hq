@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>H.Q. · Desk</title>
-<script>try{document.documentElement.dataset.theme=localStorage.getItem("hq.theme")||"jarvis"}catch(e){document.documentElement.dataset.theme="jarvis"}</script>
+<script>try{const d=document.documentElement;d.dataset.theme=localStorage.getItem("hq.theme")||"jarvis";d.style.setProperty("--barh",(+localStorage.getItem("hq.barh")||54)+"px")}catch(e){document.documentElement.dataset.theme="jarvis"}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/theme.css">
@@ -19,14 +19,11 @@ button{--bc:var(--cy);font:600 14px var(--body);letter-spacing:.05em;color:var(-
   border:1px solid color-mix(in srgb,var(--bc) 45%,transparent);border-radius:7px;padding:7px 14px}
 button:disabled{opacity:.45;cursor:default}
 button.warn{--bc:var(--amb)} button.stop{--bc:var(--red)} button.ghost{--bc:var(--mute);background:none}
-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line);
+header{min-height:var(--barh,54px);position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;gap:10px 18px;padding:12px 18px;border-bottom:1px solid var(--line);
   background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-.logo{font:700 20px var(--hud);letter-spacing:.4em;color:var(--cy);text-decoration:none;text-shadow:0 0 14px var(--glowc)}
 .crumb{font:500 12px var(--hud);letter-spacing:.2em;color:var(--mute)}
-.back{font:600 12px var(--hud);letter-spacing:.18em;color:var(--cy);text-decoration:none;border:1px solid var(--line2);border-radius:16px;padding:6px 13px;
-  background:color-mix(in srgb,var(--cy) 10%,transparent);box-shadow:0 0 12px -4px var(--glowc)}
 .wrap{display:grid;grid-template-columns:230px 1fr;gap:22px;max-width:1180px;margin:0 auto;padding:18px}
-nav{display:flex;flex-direction:column;gap:6px;position:sticky;top:76px;align-self:start}
+nav{display:flex;flex-direction:column;gap:6px;position:sticky;top:calc(var(--barh,54px) + 20px);align-self:start}
 nav button{--bc:var(--mute);display:flex;align-items:center;gap:9px;text-align:left;text-transform:none;font:600 16px var(--body);
   letter-spacing:0;background:none;border-color:transparent;padding:9px 11px}
 nav button[aria-current="true"]{--bc:var(--hi);background:color-mix(in srgb,var(--cy) 13%,transparent);border-color:var(--line2)}
@@ -35,6 +32,11 @@ nav .n{margin-left:auto;font:700 11px var(--hud);color:var(--bg);background:var(
 nav .busy{margin-left:auto;font:500 10px var(--hud);letter-spacing:.1em;color:var(--cy);animation:pulse 1.4s infinite}
 nav .n+.busy{margin-left:6px}
 @keyframes pulse{50%{opacity:.4}}
+/* arriving from an atom on the hub: the zoom finishes here */
+.zoomed{position:fixed;inset:var(--barh,54px) 0 0 0;z-index:100;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--c) 45%,var(--bg)),var(--bg) 60%);animation:zoomout .5s ease-out forwards}
+@keyframes zoomout{to{opacity:0;transform:scale(1.6)}}
+body.arrive .wrap{animation:arrive .5s cubic-bezier(.2,.7,.3,1)}
+@keyframes arrive{from{transform:scale(.92);opacity:0}}
 .card{background:color-mix(in srgb,var(--panel) 86%,transparent);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:18px}
 h2{font:700 13px var(--hud);letter-spacing:.22em;color:var(--cy);margin:0 0 12px;text-transform:uppercase}
 h2 small{font:500 11px var(--body);letter-spacing:.04em;color:var(--mute);text-transform:none;margin-left:8px}
@@ -75,20 +77,24 @@ details.out summary .t2{color:var(--mute);font-size:13px;white-space:nowrap}
 .tl .st.doing{color:var(--cy)} .tl .st.blocked{color:var(--amb)} .tl .st.done{color:var(--grn)} .tl .st.approved{color:var(--cy2)}
 .tl .grow{flex:1}
 .tl button{padding:4px 10px;font-size:12px}
+@media (max-width:700px){:root{--barh:54px!important}}
 @media (max-width:820px){
   .wrap{grid-template-columns:1fr;padding:12px;gap:12px}
-  nav{flex-direction:row;overflow-x:auto;position:sticky;top:58px;z-index:4;background:var(--bg);padding:6px 0;margin:0 -12px;padding:6px 12px}
+  nav{flex-direction:row;overflow-x:auto;position:sticky;top:var(--barh,54px);z-index:4;background:var(--bg);padding:6px 0;margin:0 -12px;padding:6px 12px}
   nav button{white-space:nowrap;flex:none}
   .grid2{grid-template-columns:1fr}
   header{padding:10px 14px}.crumb{display:none}
 }
+@media (max-width:700px){.chips,.clock{display:none}}
 </style>
 </head>
 <body>
 <header>
   <a class="logo" href="/" title="Back to HQ">H.Q.</a>
-  <a class="back" href="/">◂ HQ</a>
+  <div class="clock" id="clock"></div>
+  <a class="navbtn" href="/">◂ HQ</a>
   <div class="crumb">AGENTS DESK</div>
+  <div class="chips" id="vitals"></div>
 </header>
 <div class="wrap">
   <nav id="nav" aria-label="Projects"></nav>
@@ -108,9 +114,8 @@ details.out summary .t2{color:var(--mute);font-size:13px;white-space:nowrap}
     <div class="card"><h2>Results <small>newest first, from every manager and worker</small></h2><div id="results"></div></div>
   </main>
 </div>
+<script src="/bar.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 async function api(path, body){
   const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json", "X-HQ":"1"}, body:JSON.stringify(body)} : {});
   if (r.status === 401) { location.href = "/"; throw new Error("login"); }
@@ -274,6 +279,7 @@ function renderResults(){
 
 function render(){
   if (!D) return;
+  $("vitals").innerHTML = barChips(D.vitals, D.allowances);
   renderNav(); renderCompose(); renderNeeds();
   if (!$("proj").contains(document.activeElement) || document.activeElement.tagName === "BUTTON") renderProject(); // don't wipe what you're typing
   renderResults();
@@ -294,6 +300,10 @@ $("c-send").onclick = async () => {
 };
 $("c-in").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("c-send").click(); });
 window.addEventListener("hashchange", () => { view = decodeURIComponent(location.hash.slice(1)) || "all"; render(); });
+(() => { let c; try { c = localStorage.getItem("hq.zoom"); localStorage.removeItem("hq.zoom"); } catch(e) {} if (!c) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const z = document.body.appendChild(document.createElement("div")); z.className = "zoomed"; z.style.setProperty("--c", c);
+  document.body.classList.add("arrive"); setTimeout(() => { z.remove(); document.body.classList.remove("arrive"); }, 600); })();
 load(); setInterval(() => { if (!document.hidden) load(); }, 6000);
 </script>
 </body>
