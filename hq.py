@@ -134,6 +134,35 @@ def _user_text(r: dict):
     return None
 
 
+def past_brief(sid: str, n: int = 5) -> str:
+    """The last n chats on this Mac (not headless agent runs), a few lines each, so a new session starts knowing
+    what was asked, what got done and what was left open."""
+    try:
+        files = sorted(CLAUDE_PROJECTS.glob("*/*.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True)[:40]
+    except OSError:
+        return ""
+    out = []
+    for f in files:
+        if len(out) >= n: break
+        if sid and f.stem.startswith(sid): continue
+        recs = _tail_records(f, 1_500_000)
+        if any(r.get("entrypoint") == "sdk-cli" for r in recs[:20]): continue   # PM, worker and Jarvis runs
+        asks = [t for r in recs if r.get("type") == "user" and (t := _user_text(r)) and not t.startswith("[Request interrupted")]
+        if not asks or _role(asks[0]): continue
+        said = next((it["text"] for r in reversed(recs) if r.get("type") == "assistant"
+                     for it in reversed((r.get("message") or {}).get("content") or [])
+                     if isinstance(it, dict) and it.get("type") == "text" and it.get("text", "").strip()), "")
+        cwd = next((r["cwd"] for r in reversed(recs) if r.get("cwd")), "")
+        when = datetime.fromtimestamp(f.stat().st_mtime).strftime("%a %d %b %H:%M")
+        out.append(f"### {when} · {str(cwd).replace(str(HOME), '~')} · session {f.stem[:8]}\n"
+                   + "You asked (oldest first):\n" + "\n".join("- " + _clip(a.replace("\n", " "), 200) for a in asks[-6:])
+                   + "\nClaude's last reply: " + _clip(said.replace("\n", " "), 450))
+    if not out: return ""
+    return ("[hq brief: the last %d chats on this Mac, newest first] Read this before anything else. Build on it, "
+            "don't redo work or re-ask what was settled, and treat questions Claude left unanswered as still open "
+            "(raise them). Full detail: `claude-sessions %d 30`.\n\n" % (len(out), n)) + "\n\n".join(out)[:7000]
+
+
 def pm_name(p: dict) -> str:
     """A PM's name: projects.json "short" if set, else a one-word title as is, else the title's initials (My Cool App → MCA PM)."""
     w = p.get("title", p["name"]).split()
@@ -561,11 +590,16 @@ def hook(event: str):
     if event in ("session-start", "stop"):
         try: autosync_projects()
         except Exception: pass  # a hook must never break a Claude session
+    sid = (inp.get("session_id") or "")[:8]
+    brief = ""
+    if event == "session-start" and inp.get("source", "startup") in ("startup", "clear"):   # every new chat, in any folder
+        try: brief = past_brief(sid)
+        except Exception: pass
     projects = load_projects()
     p = project_for(inp.get("cwd"), projects)
     if not p:
+        if brief: print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": brief}}))
         return
-    sid = (inp.get("session_id") or "")[:8]
     seen_f = SHARED / ".seen.json"
     if event == "stop":
         _hook_stop(p, sid, inp)
@@ -592,8 +626,8 @@ def hook(event: str):
                      + ("; ".join(f"#{t['id']} [{t['status']}] {t['title'][:80]}" for t in ts[-8:]) or "none"))
         except Exception:
             pass
-        if others or agent:
-            ctx = (f"[hq shared log: project '{p['title']}'] Recent work by other Claude sessions on this project "
+        if others or agent or brief:
+            ctx = (brief + "\n\n" if brief else "") + (f"[hq shared log: project '{p['title']}'] Recent work by other Claude sessions on this project "
                    f"(terminal, phone, hub). Build on it; don't redo it.\n" + "\n".join(fmt_entry(e) for e in others)
                    + f"\nOlder history: {SHARED / (p['name'] + '.jsonl')} (one JSON entry per line) — read it only if needed." + agent)
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": ctx}}))
