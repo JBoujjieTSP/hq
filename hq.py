@@ -965,7 +965,8 @@ def _guest(tok: str | None) -> dict | None:
 
 
 def guest_cmd(op: str, who: str | None, project: str | None):
-    """Personal links: each opens the full hub (same access as you) and lands on that person's project.
+    """Personal links. With a project, the link opens only that project's desk page (nothing else in HQ is visible);
+    without one, it works like your own login.
     Only the hash is stored, so a link is shown once; making a new one for the same person cancels the old one."""
     a = _read_json(AUTH, {})
     if not a: sys.exit("Set the hub passcode first: hq passcode")
@@ -1064,7 +1065,7 @@ class Hub(http.server.BaseHTTPRequestHandler):
                 if FAILS["n"] >= 5: FAILS["until"] = time.time() + 60 * 2 ** min(FAILS["n"] - 5, 6)
                 return self._send(404, "This link isn't valid any more. Ask for a new one.", "text/plain")
             secure = "" if (self.headers.get("Host") or "").startswith(("127.0.0.1", "localhost")) else "; Secure"
-            return self._send(303, "", "text/plain", {"Location": "/", "Set-Cookie":
+            return self._send(303, "", "text/plain", {"Location": "/desk", "Set-Cookie":
                               f"hq={tok}; HttpOnly; SameSite=Lax; Path=/; Max-Age={365 * 86400}{secure}"})
         if u.path in ("/theme.css", "/bar.js"):   # shared by the hub and the desk; no personal data
             return self._send(200, (ROOT / u.path[1:]).read_bytes(), "text/css" if u.path.endswith("css") else "text/javascript")
@@ -1072,14 +1073,15 @@ class Hub(http.server.BaseHTTPRequestHandler):
             page = u.path in ("/", "/desk")
             return self._send(200 if page else 401, LOGIN_HTML % "" if page else {"error": "login"},
                               "text/html" if page else "application/json")
+        scope = (_guest(self._tok()) or {}).get("project")   # a guest link for one project sees only that project's desk
+        if scope and u.path in ("/", "/api/state"):
+            return self._send(303, "", "text/plain", {"Location": "/desk"}) if u.path == "/" else self._send(403, {"error": "not yours"})
         if u.path == "/":
             return self._send(200, (ROOT / "hub.html").read_bytes(), "text/html")
-        if u.path in ("/desk", "/api/desk") and _guest(self._tok()):   # the desk is the owner's: guests get the hub
-            return self._send(303, "", "text/plain", {"Location": "/"}) if u.path == "/desk" else self._send(403, {"error": "owner only"})
         if u.path == "/desk":
             return self._send(200, (ROOT / "desk.html").read_bytes(), "text/html")
         if u.path == "/api/desk":
-            return self._send(200, J.desk())
+            return self._send(200, J.desk(scope))
         if u.path == "/api/state":
             g = _guest(self._tok())
             return self._send(200, {**state(), "viewer": g["who"] if g else None, "home": g.get("project") if g else None})
@@ -1100,6 +1102,8 @@ class Hub(http.server.BaseHTTPRequestHandler):
         # API calls need the session cookie AND a custom header (another site can't send that without CORS approval).
         if not _token_ok(self._tok()) or self.headers.get("X-HQ") != "1":
             return self._send(401, {"error": "login"})
+        scope = (_guest(self._tok()) or {}).get("project")   # a guest link for one project: no Jarvis, no other projects
+        if scope and u.path == "/api/jarvis": return self._send(403, {"error": "not yours"})
         if u.path == "/api/voice":
             n = int(self.headers.get("Content-Length") or 0)
             if not 0 < n <= 16000 * 2 * 35:   # up to ~35 s of 16 kHz int16 audio
@@ -1123,13 +1127,13 @@ class Hub(http.server.BaseHTTPRequestHandler):
             if op == "watch": return self._send(200, {"msg": f"{len(J.watch())} active alerts"})
             return self._send(400, {"error": "bad op"})
         if u.path == "/api/desk":
-            if _guest(self._tok()): return self._send(403, {"error": "owner only"})
             _CACHE["t"] = 0
-            return self._send(200, J.desk_op(j))
+            return self._send(200, J.desk_op(j, scope))
         try:
             p = next(p for p in load_projects() if p["name"] == j.get("project"))
         except StopIteration:
             return self._send(404, {"error": "no such project"})
+        if scope and p["name"] != scope: return self._send(403, {"error": "not yours"})
         if u.path == "/api/pm":
             op, tid = str(j.get("op")), int(j.get("task") or 0); _CACHE["t"] = 0
             if op == "run": return self._send(200, {"msg": J.pm_run(p["name"], str(j.get("goal", ""))[:600])})

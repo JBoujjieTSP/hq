@@ -18,8 +18,9 @@ button{--bc:var(--cy);font:600 14px var(--body);letter-spacing:.05em;color:var(-
   background:linear-gradient(180deg,color-mix(in srgb,var(--bc) 18%,transparent),color-mix(in srgb,var(--bc) 5%,transparent));
   border:1px solid color-mix(in srgb,var(--bc) 45%,transparent);border-radius:7px;padding:7px 14px}
 button:disabled{opacity:.45;cursor:default}
+#c-mic.rec{--bc:var(--red);background:color-mix(in srgb,var(--red) 18%,transparent)}
 button.warn{--bc:var(--amb)} button.stop{--bc:var(--red)} button.ghost{--bc:var(--mute);background:none}
-header{min-height:var(--barh,54px);position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;gap:10px 18px;padding:12px 18px;border-bottom:1px solid var(--line);
+header{min-height:var(--barh,54px);position:sticky;top:0;z-index:5;display:flex;flex-direction:column;gap:8px;padding:12px 18px;border-bottom:1px solid var(--line);
   background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .crumb{font:500 12px var(--hud);letter-spacing:.2em;color:var(--mute)}
 .wrap{display:grid;grid-template-columns:230px 1fr;gap:22px;max-width:1180px;margin:0 auto;padding:18px}
@@ -33,10 +34,10 @@ nav .busy{margin-left:auto;font:500 10px var(--hud);letter-spacing:.1em;color:va
 nav .n+.busy{margin-left:6px}
 @keyframes pulse{50%{opacity:.4}}
 /* arriving from an atom on the hub: the zoom finishes here */
-.zoomed{position:fixed;inset:var(--barh,54px) 0 0 0;z-index:100;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--c) 45%,var(--bg)),var(--bg) 60%);animation:zoomout .5s ease-out forwards}
+.zoomed{position:fixed;inset:var(--barh,54px) 0 0 0;z-index:100;pointer-events:none;background:radial-gradient(circle at var(--x) var(--y),color-mix(in srgb,var(--c) 45%,var(--bg)),var(--bg) 60%);transform-origin:var(--x) var(--y);animation:zoomout .5s ease-out forwards}
 @keyframes zoomout{to{opacity:0;transform:scale(1.6)}}
 body.arrive .wrap{animation:arrive .5s cubic-bezier(.2,.7,.3,1)}
-@keyframes arrive{from{transform:scale(.92);opacity:0}}
+@keyframes arrive{from{opacity:0}}
 .card{background:color-mix(in srgb,var(--panel) 86%,transparent);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:18px}
 h2{font:700 13px var(--hud);letter-spacing:.22em;color:var(--cy);margin:0 0 12px;text-transform:uppercase}
 h2 small{font:500 11px var(--body);letter-spacing:.04em;color:var(--mute);text-transform:none;margin-left:8px}
@@ -85,16 +86,18 @@ details.out summary .t2{color:var(--mute);font-size:13px;white-space:nowrap}
   .grid2{grid-template-columns:1fr}
   header{padding:10px 14px}.crumb{display:none}
 }
-@media (max-width:700px){.chips,.clock{display:none}}
+@media (max-width:700px){.chips,.clock{display:none}header{gap:0}}
 </style>
 </head>
 <body>
 <header>
+  <div class="hrow">
   <a class="logo" href="/" title="Back to HQ">H.Q.</a>
   <div class="clock" id="clock"></div>
   <a class="navbtn" href="/">◂ HQ</a>
   <div class="crumb">AGENTS DESK</div>
-  <div class="chips" id="vitals"></div>
+  </div>
+  <div class="hrow"><div class="chips" id="vitals"></div></div>
 </header>
 <div class="wrap">
   <nav id="nav" aria-label="Projects"></nav>
@@ -105,6 +108,7 @@ details.out summary .t2{color:var(--mute);font-size:13px;white-space:nowrap}
       <div class="bar">
         <select id="c-to" aria-label="Send to"></select>
         <span class="hint">Runs in the background. You can close this page; the answer lands under Results.</span>
+        <button class="ghost" id="c-mic" title="Hold and talk; your words go into the box">🎙 Hold to talk</button>
         <button id="c-send">Send</button>
       </div>
       <div class="msg" id="c-msg"></div>
@@ -159,8 +163,8 @@ function renderNav(){
 
 function renderCompose(){
   const sel = $("c-to"), cur = view === "all" ? (sel.dataset.user || "auto") : view;
-  sel.innerHTML = `<option value="auto">Auto: HQ picks the project</option>` + D.projects.map(p => `<option value="${esc(p.name)}">${esc(p.pm)} · ${esc(p.title)}</option>`).join("");
-  sel.value = cur;
+  sel.innerHTML = (D.scoped ? "" : `<option value="auto">Auto: HQ picks the project</option>`) + D.projects.map(p => `<option value="${esc(p.name)}">${esc(p.pm)} · ${esc(p.title)}</option>`).join("");
+  sel.value = D.scoped ? D.projects[0].name : cur;
   $("c-h").textContent = view === "all" ? "Tell the agents anything" : `Tell the ${P(view)?.pm || "manager"}`;
 }
 $("c-to").onchange = () => { $("c-to").dataset.user = $("c-to").value; };
@@ -280,6 +284,7 @@ function renderResults(){
 function render(){
   if (!D) return;
   $("vitals").innerHTML = barChips(D.vitals, D.allowances);
+  if (D.scoped) { document.querySelectorAll("header .navbtn").forEach(a => a.style.display = "none"); document.querySelector("header .logo").href = "/desk"; }   // a guest link sees only its project
   renderNav(); renderCompose(); renderNeeds();
   if (!$("proj").contains(document.activeElement) || document.activeElement.tagName === "BUTTON") renderProject(); // don't wipe what you're typing
   renderResults();
@@ -298,11 +303,23 @@ $("c-send").onclick = async () => {
     say(r.msg, !!r.pick); if (!r.pick) $("c-in").value = ""; if (r.pick) $("c-to").focus();
   } finally { $("c-send").disabled = false; load(); }
 };
+(() => { const b = $("c-mic"), label = b.textContent;   // push to talk: hold, speak, release; the words land in the box
+  const stop = async () => { if (!MIC.rec) return; b.classList.remove("rec"); b.textContent = "Listening…";
+    const j = await micStop(); b.textContent = label; if (j.skip) return;
+    if (j.error) return say(j.error, true);
+    const ta = $("c-in"); ta.value = (ta.value.trim() ? ta.value.trim() + " " : "") + j.text; ta.focus(); say("Check the text, then tap Send."); };
+  b.addEventListener("pointerdown", async e => { e.preventDefault(); b.setPointerCapture && b.setPointerCapture(e.pointerId);
+    const err = await micStart(stop); if (err) return err === "busy" ? null : say(err, true); b.classList.add("rec"); b.textContent = "● Recording… release to stop"; });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, stop));
+  b.addEventListener("contextmenu", e => e.preventDefault()); })();
 $("c-in").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("c-send").click(); });
 window.addEventListener("hashchange", () => { view = decodeURIComponent(location.hash.slice(1)) || "all"; render(); });
 (() => { let c; try { c = localStorage.getItem("hq.zoom"); localStorage.removeItem("hq.zoom"); } catch(e) {} if (!c) return;
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const z = document.body.appendChild(document.createElement("div")); z.className = "zoomed"; z.style.setProperty("--c", c);
+  let p; try { p = JSON.parse(c); } catch(e) { p = {c}; }
+  const z = document.body.appendChild(document.createElement("div")); z.className = "zoomed"; z.style.setProperty("--c", p.c);
+  const t = z.getBoundingClientRect().top;   // same point on screen as the atom on the hub
+  z.style.setProperty("--x", p.x != null ? p.x + "px" : "50%"); z.style.setProperty("--y", p.y != null ? p.y - t + "px" : "50%");
   document.body.classList.add("arrive"); setTimeout(() => { z.remove(); document.body.classList.remove("arrive"); }, 600); })();
 load(); setInterval(() => { if (!document.hidden) load(); }, 6000);
 </script>

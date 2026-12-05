@@ -503,11 +503,14 @@ def _md_title(f):
     return f.stem
 
 
-def desk():
+def desk(only=None):
+    """Everything the desk shows. only = a guest's one project: nothing else is included."""
     r = runs(); ok, why = budget_ok()
     full = H.state(); st = {p["name"]: p for p in full["projects"]}; out = []
     for p in H.load_projects():
-        n = p["name"]; d = adir(n)
+        n = p["name"]
+        if only and n != only: continue
+        d = adir(n)
         ob = sorted((d / "outbox").glob("*.md"))[-12:]
         out.append({
             "name": n, "title": p.get("title", n), "color": p.get("color", ""), "stage": p.get("stage", "idea"),
@@ -518,16 +521,18 @@ def desk():
             "outbox": [{"file": f.name, "title": _md_title(f), "body": f.read_text(errors="ignore")[:6000]} for f in reversed(ob)],
             "tasks": tasks(n)[-30:], "report": report(n),
             **{k: st.get(n, {}).get(k) for k in ("status", "path", "flags", "links", "jobs", "actions", "quotas", "postq", "shared")}})
-    return {"projects": out, "vitals": full["vitals"], "allowances": [a for a in full.get("allowances", []) if a["id"].startswith("claude_")], "alerts": list(H._read_json(JD / "alerts.json", {}).values()),
+    return {"projects": out, "vitals": full["vitals"], "scoped": bool(only),
+            "allowances": [] if only else [a for a in full.get("allowances", []) if a["id"].startswith("claude_")],
+            "alerts": [a for a in H._read_json(JD / "alerts.json", {}).values() if not only or a["project"] == only],
             "budget": {"ok": ok, "why": why}, "now": now()}
 
 
 SAFE_FILE = re.compile(r"^[\w.-]+\.(md|txt)$")
 
 
-def desk_op(j):
+def desk_op(j, only=None):
     op, text = str(j.get("op", "")), str(j.get("text", "")).strip()
-    name = str(j.get("project", ""))
+    name = only or str(j.get("project", ""))   # a guest can only act on their own project
     if op == "send":
         if not text: return {"msg": "Type a request first."}
         if name == "auto":
