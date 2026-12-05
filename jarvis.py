@@ -359,6 +359,8 @@ def pm_run(name, goal="", why="manual"):
                             ("Blocked", j.get("blocked"))):
             if items: L += [f"## {head}", *[f"- {x}" for x in items], ""]
         if j.get("ask_user"): L += ["## Question for you", str(j["ask_user"])]
+        body = re.sub(r"```json\s*\{.*?\}\s*```\s*$", "", out, flags=re.S).strip()   # the reply itself: prompts, copy, checklists
+        if len(body) > 200: L += ["", "## Full reply", "", body[-12000:]]
         _outbox(name, "pm", f"{title} manager review" + (f" ({why})" if why != "manual" else ""), "\n".join(L))
         H.shared_append(name, {"at": now()[5:], "sid": "pm", "where": "manager",
                                "ask": f"Manager review{': ' + goal[:120] if goal else ''}",
@@ -422,6 +424,7 @@ def brief(why="manual"):
         prompt = (AG / "jarvis.md").read_text().format(
             today=datetime.now().strftime("%A %d %B %Y, %H:%M"), stages=" → ".join(STAGES),
             alerts="\n".join(f"- [{a['project']}] {a['text']}" for a in alerts.values()) or "none",
+            focus=(JD / "focus.md").read_text().strip() if (JD / "focus.md").exists() else "none set",
             projects="\n\n".join(blocks))
         out = _claude(prompt, H.ROOT, None, disallow=["Bash", "Edit", "Write", "WebFetch", "WebSearch", "mcp__claude-in-chrome", "Agent", "Task"], timeout=900)
         j = _json_out(out) or {"headline": "Briefing could not be parsed.", "spoken": "", "projects": [], "raw": out[:1500]}

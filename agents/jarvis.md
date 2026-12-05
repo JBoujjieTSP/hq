@@ -3,6 +3,9 @@ Today is {today}. You have no tools: work only from the material below. Be brief
 
 Stages (how built-out a project is; it sets the project's orbit on the HQ hub): {stages}
 
+## The user's focus (they set it; judge every project and next step against it)
+{focus}
+
 ## Problems the watcher found
 {alerts}
 

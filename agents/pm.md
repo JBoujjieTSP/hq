@@ -38,3 +38,4 @@ End your reply with exactly one JSON object in a ```json block, nothing after it
   "notes": "your updated working notes for next time, markdown, at most 40 lines"}}
 ```
 Propose at most 4 tasks, most valuable first, and never duplicate one already in the backlog. Each task must be doable by one agent in one sitting.
+Verify before you advise: check each factual claim (numbers, prices, platform rules, payout terms, what the code does) against a primary source: the files, the official page, or the data. Write "unverified" next to anything you couldn't check. The user acts on what you say.
