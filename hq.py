@@ -135,6 +135,21 @@ def _user_text(r: dict):
     return None
 
 
+def pm_name(p: dict) -> str:
+    """A PM's name: projects.json "short" if set, else a one-word title as is, else the title's initials (My Cool App → MCA PM)."""
+    w = p.get("title", p["name"]).split()
+    return f'{p.get("short") or (w[0] if len(w) == 1 else "".join(x[0] for x in w).upper())} PM'
+
+
+def _role(ask) -> str | None:
+    """Which HQ agent a headless session is, from the opening of its prompt (agents/pm.md, worker.md, jarvis.md)."""
+    a = (ask or "").lstrip()
+    if a.startswith("You are the project manager (PM)"): return "pm"
+    if a.startswith("You are a worker agent"): return "worker"
+    if a.startswith("You are Jarvis"): return "jarvis"
+    return None
+
+
 def sessions(projects, hours=48) -> list[dict]:
     now = time.time(); out = []
     for f in CLAUDE_PROJECTS.glob("*/*.jsonl"):
@@ -160,12 +175,13 @@ def sessions(projects, hours=48) -> list[dict]:
                     if it.get("type") == "text" and it.get("text", "").strip(): said = it["text"]
                     elif it.get("type") == "tool_use": tool = it.get("name")
         age = now - mt
-        p = project_for(cwd, projects)
+        role = _role(ask)
+        p = None if role == "jarvis" else project_for(cwd, projects)
         out.append({
             "sid": f.stem[:8], "project": p["name"] if p else None, "cwd": str(cwd or "").replace(str(HOME), "~"),
             "status": "working" if age < 90 else "recent" if age < 1800 else "idle",
             "age": _ago(age), "age_s": int(age), "ask": _clip(ask, 160), "said": _clip(said, 200),
-            "tool": tool, "via": {"sdk-cli": "headless", "cli": "terminal"}.get(entry or "", entry or "?"),
+            "tool": tool, "via": {"sdk-cli": "headless", "cli": "terminal"}.get(entry or "", entry or "?"), "role": role,
         })
     out.sort(key=lambda s: s["age_s"])
     return out
@@ -290,7 +306,12 @@ def _events_since(aid: str, t0: float) -> float:
 def allowances(projects) -> list[dict]:
     _from_example(ALLOW)
     pdir = {p["name"]: p["dir"] for p in projects}; out = []
-    for a in _read_json(ALLOW, {}).get("allowances", []):
+    rows = _read_json(ALLOW, {}).get("allowances", [])
+    listed = {a.get("via") for a in rows if a.get("kind") == "helperlog"}
+    rows += [{"id": f"{n}_free", "label": f"{n.title()} requests", "kind": "helperlog", "via": n, "reset": "utc",
+              "note": "auto-added: new ask-ai helper (add a cap in allowances.json)"}
+             for n in helper_names() if n != "ollama" and n not in listed]
+    for a in rows:
         r = {"id": a["id"], "label": a["label"], "cap": a.get("cap"), "unit": a.get("unit", ""), "note": a.get("note", ""),
              "project": a.get("project"), "link": a.get("link"), "used": None, "resets": None}
         kind = a.get("kind", "counter")
@@ -368,10 +389,23 @@ def _helper_entries() -> list[dict]:
     return entries
 
 
+ASK_AI = HOME / ".local" / "bin" / "ask-ai"
+
+
+def helper_names() -> list[str]:
+    """Backends in ask-ai's fallback order, read from its own `backends=(...)` line, so a newly added chatbot shows up in HQ by itself."""
+    try:
+        m = re.search(r"^backends=\(([^)]*)\)", ASK_AI.read_text(), re.M)
+        if m and m.group(1).split(): return m.group(1).split()
+    except OSError:
+        pass
+    return ["gemini", "nvidia", "openrouter", "ollama"]
+
+
 def helpers() -> list[dict]:
     entries = _helper_entries()
     now = datetime.now(); out = []
-    for name in ("gemini", "openrouter", "ollama"):
+    for name in helper_names():
         mine = [e for e in entries if e.get("via", "").startswith(name)]
         last = mine[-1] if mine else None
         when = None
@@ -486,11 +520,48 @@ def fmt_entry(e: dict) -> str:
     return s
 
 
+START = HOME / "Desktop" / "Claude Start"
+
+
+def autosync_projects() -> list[str]:
+    """Register any new project in ~/Desktop/Claude Start (a link or a non-empty folder) that HQ doesn't know yet.
+    Runs from the Claude Code hooks (launchd itself can't read Desktop). Only adds, never removes or edits.
+    Skip a folder by listing its name in projects.json "autosync_ignore"."""
+    try:
+        reg = json.loads(REG.read_text())
+    except (OSError, ValueError):
+        return []
+    known = {Path(os.path.expanduser(p["path"])).resolve() for p in reg["projects"]}
+    names = {p["name"] for p in reg["projects"]}
+    skip = set(reg.get("autosync_ignore", []))
+    added = []
+    try:
+        entries = sorted(START.iterdir())
+    except OSError:
+        return []
+    for e in entries:
+        if e.name.startswith(".") or e.name in skip or e.name in names: continue
+        try:
+            d = e.resolve()
+            if not d.is_dir() or d in known or not any(d.iterdir()): continue
+        except OSError:
+            continue
+        reg["projects"].append({"name": e.name, "title": e.name.replace("-", " ").replace("_", " ").title(),
+                                "path": str(d).replace(str(HOME), "~"), "color": "#3ff2ff", "stage": "idea"})
+        known.add(d); names.add(e.name); added.append(e.name)
+    if added:
+        REG.write_text(json.dumps(reg, indent=2) + "\n")
+    return added
+
+
 def hook(event: str):
     try:
         inp = json.load(sys.stdin)
     except ValueError:
         return
+    if event in ("session-start", "stop"):
+        try: autosync_projects()
+        except Exception: pass  # a hook must never break a Claude session
     projects = load_projects()
     p = project_for(inp.get("cwd"), projects)
     if not p:
@@ -576,20 +647,25 @@ def chat_state(name: str) -> dict:
     return st
 
 
-def chat_send(p: dict, text: str) -> str:
+CHAT_FULL = ["--permission-mode", "acceptEdits", "--allowedTools", "Bash", "Read", "Edit", "Write", "Glob", "Grep",
+             "WebFetch", "WebSearch", "--disallowedTools", "Bash(sudo *)", "Bash(rm -rf /*)", "Bash(rm -rf ~*)",
+             "Bash(git push --force*)", "Bash(git push -f*)"]
+
+
+def chat_send(p: dict, text: str, who: str | None = None) -> str:
     name = p["name"]
     with BUSY_LOCK:
         if name in BUSY: return "still answering the last message"
         BUSY.add(name)
     f = CHAT / f"{name}.json"
     st = _read_json(f, {"sid": None, "msgs": []})
-    st["msgs"].append({"role": "you", "text": text, "at": datetime.now().strftime("%H:%M")})
+    st["msgs"].append({"role": "you", "text": text, "at": datetime.now().strftime("%H:%M"), **({"who": who} if who else {})})
     _write_json(f, st)
 
     def run():
         try:
             claude = shutil.which("claude", path=EXTRA_PATH) or "claude"
-            cmd = [claude, "-p", text, "--output-format", "json"]
+            cmd = [claude, "-p", text, "--output-format", "json", *(CHAT_FULL if p.get("chat") == "full" else [])]
             if st.get("sid"): cmd += ["--resume", st["sid"]]
             r = subprocess.run(cmd, cwd=p["dir"], capture_output=True, text=True, timeout=900, env=_env())
             try:
@@ -872,7 +948,7 @@ def state() -> dict:
                         "shared": shared_entries(p["name"], 12)[::-1]})
         rn = J.runs()
         for o in out:
-            o["pm"] = {"report": J.report(o["name"]), "tasks": J.tasks(o["name"])[-15:],
+            o["pm"] = {"name": pm_name(o), "report": J.report(o["name"]), "tasks": J.tasks(o["name"])[-15:],
                        "running": (rn.get(o["name"]) or {}).get("label")}
         v = {"now": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "vitals": vitals(), "projects": out, "jarvis": J.summary(),
              "sessions": ss[:30], "helpers": helpers(), "allowances": allow}
@@ -916,15 +992,55 @@ def set_passcode():
     if len(a) < 8: sys.exit("Too short: use at least 8 characters.")
     if getpass.getpass("Again: ") != a: sys.exit("They didn't match.")
     salt = secrets.token_hex(16)
-    _write_json(AUTH, {"salt": salt, "hash": _hash(a, salt), "tokens": {}}, mode=0o600)
-    print("Passcode saved. Every phone/browser is logged out and must sign in again.")
+    _write_json(AUTH, {"salt": salt, "hash": _hash(a, salt), "tokens": {}, "guests": _read_json(AUTH, {}).get("guests", {})}, mode=0o600)
+    print("Passcode saved. Every phone/browser is logged out and must sign in again (guest links keep working).")
 
 
 def _token_ok(tok: str | None) -> bool:
     if not tok: return False
     a = _read_json(AUTH, {})
-    exp = a.get("tokens", {}).get(hashlib.sha256(tok.encode()).hexdigest())
-    return bool(exp and exp > time.time())
+    h = hashlib.sha256(tok.encode()).hexdigest()
+    exp = a.get("tokens", {}).get(h)
+    return bool(exp and exp > time.time()) or h in a.get("guests", {})
+
+
+def _guest(tok: str | None) -> dict | None:
+    """A guest link's owner ({"who", "project"}), or None for your own login."""
+    if not tok: return None
+    return _read_json(AUTH, {}).get("guests", {}).get(hashlib.sha256(tok.encode()).hexdigest())
+
+
+def guest_cmd(op: str, who: str | None, project: str | None):
+    """Personal links: each opens the full hub (same access as you) and lands on that person's project.
+    Only the hash is stored, so a link is shown once; making a new one for the same person cancels the old one."""
+    a = _read_json(AUTH, {})
+    if not a: sys.exit("Set the hub passcode first: hq passcode")
+    g = a.setdefault("guests", {})
+    mine = [h for h, v in g.items() if who and v["who"] == who]
+    if op == "list":
+        for v in g.values(): print(f"  {v['who']:<14} {v.get('project') or '-':<18} made {v['at']}")
+        return print("  (no guest links)") if not g else None
+    if not who: sys.exit("Say who: hq guest add|set|rm <who> [project]")
+    if project: get_project(project)   # must exist
+    if op == "rm":
+        for h in mine: del g[h]
+        _write_json(AUTH, a, mode=0o600); return print(f"{who}'s link no longer works." if mine else f"No link for {who}.")
+    if op == "set":
+        if not mine: sys.exit(f"No link for {who}: hq guest add {who} {project or ''}")
+        for h in mine: g[h]["project"] = project
+        _write_json(AUTH, a, mode=0o600); return print(f"{who}'s link now opens on {project or 'the whole hub'} (same link).")
+    for h in mine: del g[h]
+    tok = secrets.token_urlsafe(32)
+    g[hashlib.sha256(tok.encode()).hexdigest()] = {"who": who, "project": project, "at": datetime.now().strftime("%Y-%m-%d %H:%M")}
+    _write_json(AUTH, a, mode=0o600)
+    host = "your-mac.your-tailnet.ts.net"
+    try:
+        ts = shutil.which("tailscale") or "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+        host = json.loads(subprocess.run([ts, "status", "--json"], capture_output=True, text=True, timeout=10).stdout)["Self"]["DNSName"].rstrip(".")
+    except Exception: pass
+    print(f"Link for {who}{' (opens on ' + project + ')' if project else ''}. It's shown only this once and works like your passcode, so send it privately:")
+    print(f"  https://{host}/g/{tok}")
+    if mine: print("(Their old link has stopped working.)")
 
 
 def _login(code: str) -> str | None:
@@ -987,13 +1103,23 @@ class Hub(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._host_ok(): return self._send(403, "bad host", "text/plain")
         u = urlparse(self.path)
+        if u.path.startswith("/g/"):   # guest link: becomes this browser's login, then opens the hub
+            tok = u.path[3:]
+            if time.time() < FAILS["until"] or not _guest(tok):
+                FAILS["n"] += 1
+                if FAILS["n"] >= 5: FAILS["until"] = time.time() + 60 * 2 ** min(FAILS["n"] - 5, 6)
+                return self._send(404, "This link isn't valid any more. Ask for a new one.", "text/plain")
+            secure = "" if (self.headers.get("Host") or "").startswith(("127.0.0.1", "localhost")) else "; Secure"
+            return self._send(303, "", "text/plain", {"Location": "/", "Set-Cookie":
+                              f"hq={tok}; HttpOnly; SameSite=Lax; Path=/; Max-Age={365 * 86400}{secure}"})
         if not _token_ok(self._tok()):
             return self._send(200 if u.path == "/" else 401, LOGIN_HTML % "" if u.path == "/" else {"error": "login"},
                               "text/html" if u.path == "/" else "application/json")
         if u.path == "/":
             return self._send(200, (ROOT / "hub.html").read_bytes(), "text/html")
         if u.path == "/api/state":
-            return self._send(200, state())
+            g = _guest(self._tok())
+            return self._send(200, {**state(), "viewer": g["who"] if g else None, "home": g.get("project") if g else None})
         if u.path == "/api/chat":
             name = parse_qs(u.query).get("project", [""])[0]
             return self._send(200, chat_state(name) if any(p["name"] == name for p in load_projects()) else {})
@@ -1054,7 +1180,8 @@ class Hub(http.server.BaseHTTPRequestHandler):
             return self._send(200, {"msg": do_action(p, str(j.get("action")), str(j.get("op")))})
         if u.path == "/api/chat":
             text = str(j.get("text", "")).strip()[:4000]
-            return self._send(200, {"msg": chat_send(p, text) if text else "empty"})
+            g = _guest(self._tok())
+            return self._send(200, {"msg": chat_send(p, text, g["who"] if g else None) if text else "empty"})
         if u.path == "/api/postq":
             op, clip = str(j.get("op")), str(j.get("clip", ""))
             _CACHE["t"] = 0
@@ -1172,7 +1299,7 @@ def _wait_runs():
 def main():
     J.bind(sys.modules[__name__])
     argv = sys.argv[1:]
-    cmds = {"status", "projects", "add", "actions", "start", "stop", "run", "log", "serve", "passcode", "hook", "use", "statusline", "postq", "allowances", "stage", "jarvis", "pm", "tasks", "approve", "-h", "--help"}
+    cmds = {"status", "projects", "add", "actions", "start", "stop", "run", "log", "serve", "passcode", "hook", "use", "statusline", "postq", "allowances", "stage", "jarvis", "pm", "tasks", "approve", "guest", "-h", "--help"}
     if argv and argv[0] not in cmds:  # `hq my-app …` → open Claude there
         p = get_project(argv[0])
         os.chdir(p["dir"])
@@ -1185,6 +1312,7 @@ def main():
     a = sub.add_parser("pm"); a.add_argument("project"); a.add_argument("goal", nargs="*")
     a = sub.add_parser("tasks"); a.add_argument("project")
     a = sub.add_parser("approve"); a.add_argument("project"); a.add_argument("task", type=int)
+    a = sub.add_parser("guest"); a.add_argument("op", choices=["add", "set", "rm", "list"]); a.add_argument("who", nargs="?"); a.add_argument("project", nargs="?")
     a = sub.add_parser("stage"); a.add_argument("project"); a.add_argument("stage", nargs="?", choices=STAGES)
     a = sub.add_parser("actions"); a.add_argument("project")
     for c in ("start", "stop", "run"):
@@ -1242,6 +1370,7 @@ def main():
             for e in shared_entries(p["name"], 15): print(fmt_entry(e))
     elif o.cmd == "serve": serve(o.port)
     elif o.cmd == "passcode": set_passcode()
+    elif o.cmd == "guest": guest_cmd(o.op, o.who, o.project)
     elif o.cmd == "use": use(o.id, o.n, o.note); print(f"{o.id} +{o.n:g}")
     elif o.cmd == "statusline": statusline()
     elif o.cmd == "allowances":

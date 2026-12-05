@@ -112,12 +112,16 @@ Each entry in `projects.json` can have these fields:
 | field | what it does |
 |---|---|
 | `name`, `title`, `path`, `color` | id, display name, folder, sphere colour (warm colours are swapped for cool ones on the map) |
-| `stage` | `idea` / `building` / `beta` / `live`: sets how close the project orbits the nucleus |
+| `stage` | `idea` / `building` / `beta` / `live`. Idea and building share the outer orbit, beta and live the faster inner one; spheres in the same orbit keep even spacing and never touch |
+| `short` | the name of the project's manager, e.g. `"Shop"` → "Shop PM" (default: a one-word title, else the title's initials) |
 | `links` | buttons that open a URL; `port` shows whether it's up |
 | `actions` | `server` (start/stop a command that listens on a port) or `run` (a one-off command; add `"confirm": true` for a two-tap confirm) |
 | `jobs` | launchd jobs to start and stop: `{"id", "label", "title"}` where `label` is the LaunchAgent label |
 | `flags` | `{"file", "label"}`: shows a warning tag (e.g. PAUSED) while that file exists in the project |
 | `private` | `true` = Jarvis's helper digest of this project stays on local Ollama |
+| `chat` | `"full"` = the hub chat's Claude can edit files and run commands without asking (sudo, `rm -rf` on / or ~, and force-push are blocked) |
+
+New folders (or links) in `~/Desktop/Claude Start` are registered automatically by the Claude Code hooks. List names to skip in a top-level `"autosync_ignore": [...]` in projects.json.
 
 ## Commands
 
@@ -131,6 +135,7 @@ hq jarvis [status|watch|brief|delegate <goal>]
 hq pm <project> [goal]  ask that project's manager
 hq tasks <project> · hq approve <project> <id>
 hq use <id> [n]         count usage against an allowance
+hq guest add|set|rm|list <who> [project]  personal link that opens on someone's project
 ```
 
 ## Jarvis and costs

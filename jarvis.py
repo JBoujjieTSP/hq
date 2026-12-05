@@ -2,7 +2,7 @@
 
 Cost model (the user is on Claude Pro):
   * watch()     free: rule-based checks of HQ's own state every 5 min (failed jobs, posts needing you, limits, heat).
-  * digest()    free: a helper AI (ask-ai: Gemini -> OpenRouter -> local Ollama) condenses a project's logs/git/jobs.
+  * digest()    free: a helper AI (ask-ai: Gemini -> NVIDIA -> OpenRouter -> local Ollama) condenses a project's logs/git/jobs.
                 Projects marked "private" in projects.json use local Ollama only.
   * brief()     one Claude call (Sonnet, no tools) over all digests: briefing, stage updates, which PMs to run.
   * pm_run()    one Claude call per project: read-only tools + tests + `hq log`/`hq stage` (the "small things"),
@@ -31,7 +31,9 @@ WORK_TOOLS = ["Read", "Grep", "Glob", "Edit", "Write", "MultiEdit", "Bash(git st
               "Bash(npm test*)", "Bash(npm run build*)", "Bash(npm run lint*)", "Bash(hq log *)"]
 NEVER = ["Bash(git push*)", "Bash(git reset*)", "Bash(git checkout*)", "Bash(rm *)", "Bash(curl *)", "Bash(wget *)",
          "Bash(*outreach*)", "Bash(*send*)", "Bash(hq postq*)", "Bash(hq run*)", "Bash(hq start*)",
-         "Bash(hq stop*)", "WebFetch", "mcp__claude-in-chrome"]
+         "Bash(hq stop*)", "WebFetch", "mcp__claude-in-chrome",
+         # no agents inside agents: a PM or worker can't spawn sub-agents or write agent/settings files into a project
+         "Agent", "Task", "Edit(.claude/**)", "Write(.claude/**)", "MultiEdit(.claude/**)"]
 
 
 def bind(mod):
@@ -291,7 +293,7 @@ def brief(why="manual"):
             today=datetime.now().strftime("%A %d %B %Y, %H:%M"), stages=" → ".join(STAGES),
             alerts="\n".join(f"- [{a['project']}] {a['text']}" for a in alerts.values()) or "none",
             projects="\n\n".join(blocks))
-        out = _claude(prompt, H.ROOT, None, disallow=["Bash", "Edit", "Write", "WebFetch", "WebSearch", "mcp__claude-in-chrome"], timeout=900)
+        out = _claude(prompt, H.ROOT, None, disallow=["Bash", "Edit", "Write", "WebFetch", "WebSearch", "mcp__claude-in-chrome", "Agent", "Task"], timeout=900)
         j = _json_out(out) or {"headline": "Briefing could not be parsed.", "spoken": "", "projects": [], "raw": out[:1500]}
         j["at"] = now(); j["why"] = why
         H._write_json(JD / "brief.json", j)
