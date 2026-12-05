@@ -7,48 +7,8 @@
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("hq.theme")||"jarvis"}catch(e){document.documentElement.dataset.theme="jarvis"}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
 <style>
-/* ── themes: every colour on the page comes from these tokens ── */
-:root,:root[data-theme="jarvis"]{
-  --bg:#02070d; --panel:#061724; --surface:#02101a; --cy:#3ff2ff; --cy2:#8be9ff; --cy-dim:#1d8fa0;
-  --txt:#cdfaff; --mute:#6aa7b3; --hi:#e8fdff; --amb:#ffb547; --red:#ff5468; --grn:#7cff9e;
-  --drop:rgba(0,0,0,.7); --shade:#000; --spec:.55; --glowc:color-mix(in srgb,var(--cy) 55%,transparent);
-  color-scheme:dark;
-}
-:root[data-theme="iron"]{
-  --bg:#0a0304; --panel:#1c0809; --surface:#130405; --cy:#ffbf3f; --cy2:#ff4b3e; --cy-dim:#a8642a;
-  --txt:#ffeadb; --mute:#c0907c; --hi:#fff5ea; --amb:#ffd76a; --red:#ff4d4d; --grn:#9dff8a;
-}
-:root[data-theme="matrix"]{
-  --bg:#010603; --panel:#04150b; --surface:#010d05; --cy:#3dff74; --cy2:#b4ff4d; --cy-dim:#1d8a3f;
-  --txt:#cfffdc; --mute:#62a374; --hi:#edfff2; --amb:#e8ff5a; --red:#ff5d6c; --grn:#3dff74;
-}
-:root[data-theme="dark"]{
-  --bg:#0b0d11; --panel:#161a20; --surface:#0f1216; --cy:#8ab4f8; --cy2:#b7c9e8; --cy-dim:#4f6b94;
-  --txt:#e3e7ee; --mute:#8b94a3; --hi:#f4f6fa; --amb:#f0b35a; --red:#ef6b73; --grn:#7fd99a;
-  --drop:rgba(0,0,0,.6); --shade:#000; --spec:.4; --glowc:color-mix(in srgb,var(--cy) 22%,transparent);
-  --grid:color-mix(in srgb,var(--cy) 9%,transparent); color-scheme:dark;
-}
-:root[data-theme="tactical"]{   /* night-vision red: every colour on the page is a shade of red */
-  --bg:#060000; --panel:#170303; --surface:#0d0101; --cy:#ff3b30; --cy2:#ff7a6e; --cy-dim:#8a1d18;
-  --txt:#ffc9c4; --mute:#a65a54; --hi:#ffe3df; --amb:#ffb0a0; --red:#ff1f1f; --grn:#ff8a80;
-  --drop:rgba(0,0,0,.78); --shade:#000; --spec:.3; --glowc:color-mix(in srgb,var(--cy) 42%,transparent);
-  --grid:color-mix(in srgb,var(--cy) 16%,transparent); color-scheme:dark;
-}
-:root[data-theme="tactical"] body::after{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;
-  background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),
-    radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(0,0,0,.45) 100%)}
-:root[data-theme="light"]{
-  --bg:#e4ebf0; --panel:#ffffff; --surface:#f5f9fb; --cy:#0b7f98; --cy2:#3a5fd0; --cy-dim:#6fa9b7;
-  --txt:#13262e; --mute:#566b74; --hi:#0b1a20; --amb:#a86200; --red:#c4253a; --grn:#178a40;
-  --drop:rgba(25,55,75,.2); --shade:#2a4a5a; --spec:.75; --glowc:color-mix(in srgb,var(--cy) 18%,transparent);
-  color-scheme:light;
-}
-:root{
-  --line:color-mix(in srgb,var(--cy) 20%,transparent); --line2:color-mix(in srgb,var(--cy) 42%,transparent);
-  --grid:color-mix(in srgb,var(--cy) 22%,transparent);
-  --hud:"Orbitron",ui-monospace,Menlo,monospace; --body:"Rajdhani",system-ui,sans-serif;
-}
 *{box-sizing:border-box}
 html{background:
   radial-gradient(ellipse 80% 50% at 50% 0%,color-mix(in srgb,var(--cy) 9%,transparent),transparent 70%),
@@ -99,6 +59,10 @@ body.eco header,body.rain header{-webkit-backdrop-filter:none;backdrop-filter:no
   background:color-mix(in srgb,var(--surface) 70%,transparent);box-shadow:inset 0 2px 5px var(--drop),0 1px 0 color-mix(in srgb,var(--hi) 6%,transparent)}
 .chip b{color:var(--txt);font-weight:700}
 .chip.hot{border-color:color-mix(in srgb,var(--amb) 60%,transparent);color:var(--amb)} .chip.hot b{color:var(--amb)}
+.deskbtn{font:600 12px var(--hud);letter-spacing:.18em;color:var(--cy);text-decoration:none;border:1px solid var(--line2);border-radius:16px;padding:6px 13px;
+  background:color-mix(in srgb,var(--cy) 10%,transparent);box-shadow:0 0 12px -4px var(--glowc);display:inline-flex;align-items:center;gap:7px}
+.deskbtn b{font:700 11px var(--hud);letter-spacing:0;color:var(--bg);background:var(--amb);border-radius:10px;padding:1px 7px}
+.deskbtn b:empty{display:none}
 .themes{display:flex;gap:2px;padding:3px;border:1px solid var(--line2);border-radius:20px;background:color-mix(in srgb,var(--surface) 70%,transparent);box-shadow:inset 0 2px 6px var(--drop)}
 .themes button{--bc:var(--mute);display:flex;align-items:center;gap:6px;padding:4px 10px;font:500 10px var(--hud);letter-spacing:.12em;border:0;border-radius:16px;background:none;box-shadow:none}
 .themes button i{width:10px;height:10px;border-radius:50%;background:var(--sw);box-shadow:0 0 8px var(--sw)}
@@ -114,8 +78,6 @@ body.nosel .general{grid-column:1/-1;display:grid;grid-template-columns:repeat(3
 .projpanels{animation:open .3s ease-out}
 @keyframes open{from{opacity:0;transform:translateY(10px)}}
 .dh{display:flex;align-items:center;gap:10px}
-body.jsel .pchat{display:none}
-#d-pm .row button{margin-left:4px}
 #detail{scroll-margin-top:calc(var(--hdr,64px) + 16px)}
 main *{scroll-margin-top:calc(var(--hdr,64px) + 12px)}
 /* phones: the full bar scrolls away; a slim one (logo, clock, back to top) slides down once it's gone */
@@ -161,7 +123,7 @@ h3{font:500 11px var(--hud);letter-spacing:.25em;color:var(--mute);margin:16px 0
 .tag{font:500 10px var(--hud);letter-spacing:.1em;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin-left:6px;white-space:nowrap}
 .tag.amb{color:var(--amb);border-color:color-mix(in srgb,var(--amb) 45%,transparent)}
 .agentlist{height:min(46vh,440px);overflow:auto;padding-right:6px}   /* Agents and Allowances share this size */
-.agentlist,.chatbox,.out{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--cy) 45%,transparent) transparent}
+.agentlist,.out{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--cy) 45%,transparent) transparent}
 .agentlist::-webkit-scrollbar{width:6px}
 .agentlist::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--cy) 45%,transparent);border-radius:3px}
 
@@ -247,17 +209,7 @@ body.rain .panel{-webkit-backdrop-filter:none;backdrop-filter:none}
 .bar i.amb{background:var(--amb);box-shadow:0 0 8px var(--amb)} .bar i.red{background:var(--red);box-shadow:0 0 8px var(--red)}
 .al{padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--cy) 8%,transparent)}.al:last-child{border-bottom:0}
 .al .top{display:flex;justify-content:space-between;gap:8px}.al .v{font:600 13px var(--hud);color:var(--txt);white-space:nowrap}
-.gauges{display:flex;flex-wrap:wrap;gap:12px}
-.gauge{width:104px;text-align:center}
-.gauge svg{width:104px;height:66px}
-.gauge .l{font:500 10px var(--hud);letter-spacing:.08em;color:var(--mute);text-transform:uppercase}
-.gauge .n{font-size:13px;color:var(--mute)}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
-.msg{padding:8px 10px;border-radius:8px;margin:6px 0;white-space:pre-wrap;word-wrap:break-word;font-size:15px}
-.msg.you{background:color-mix(in srgb,var(--cy) 8%,transparent);border:1px solid var(--line);margin-left:18%}
-.msg.claude{background:var(--surface);border:1px solid var(--line);margin-right:8%}
-.msg .w{font:500 10px var(--hud);letter-spacing:.12em;color:var(--mute);display:block;margin-bottom:3px}
-.chatbox{max-height:34vh;overflow:auto}
 .out{font-size:13px;color:var(--mute);white-space:pre-wrap;margin-top:8px;max-height:140px;overflow:auto}
 .empty{color:var(--mute);font-size:14px;font-style:italic}
 .flex{display:flex;gap:8px;margin-top:8px}
@@ -313,6 +265,7 @@ body.idle *,body.idle::before{animation-play-state:paused!important}
 <header>
   <div class="logo" id="logo">H.Q.</div>
   <div class="clock" id="clock">--:--:--</div>
+  <a class="deskbtn" id="deskbtn" href="/desk" title="Agents desk: talk to every project's manager, approve their work, read results">Desk<b id="deskn"></b></a>
   <div class="chips" id="vitals"></div>
   <div class="themes" id="themes" role="group" aria-label="Theme"></div>
   <div class="vsel bgsel" title="Background animation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 4 3-3 6 5"/><circle cx="8" cy="7" r="1.6"/><path d="M3 4h18v16H3z"/></svg><select id="bgsel" aria-label="Background animation"></select></div>
@@ -342,25 +295,9 @@ body.idle *,body.idle::before{animation-play-state:paused!important}
     <div class="panel" id="detail">
       <h2><span id="d-title">Select a project</span><span class="dh"><small id="d-status"></small><button class="x" id="d-close" title="Close (Esc)" aria-label="Close project">✕</button></span></h2>
       <div class="t2" id="d-path"></div>
-      <div id="d-flags"></div>
-      <div id="d-links"></div>
-      <div id="d-controls"></div>
       <div class="out" id="d-out"></div>
       <div id="d-pm"></div>
       <div class="flex"><input id="pm-in" placeholder="Ask this project's manager…"><button class="warn" id="pm-run">Run manager</button></div>
-      <div id="d-quotas"></div>
-      <div id="d-postq"></div>
-    </div>
-    <div class="panel pchat">
-      <h2>Talk to Claude <small id="c-proj"></small></h2>
-      <div class="chatbox" id="chat"><div class="empty">Pick a project, then type a message. Each message runs Claude in that project's folder and uses tokens. It can read and answer; it can't edit files or run commands from here.</div></div>
-      <div class="flex"><textarea id="c-in" placeholder="Type a message…" rows="2"></textarea></div>
-      <div class="flex"><button id="c-send">Send</button><span class="t2" id="c-note"></span></div>
-    </div>
-    <div class="panel pchat">
-      <h2>Shared work log</h2>
-      <div id="shared"></div>
-      <div class="flex"><input id="n-in" placeholder="Add a note every session on this project will see"><button id="n-add">Add</button></div>
     </div>
   </section>
 
@@ -375,7 +312,7 @@ body.idle *,body.idle::before{animation-play-state:paused!important}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-let S = null, sel = null, chatTimer = null;   // nothing is open until a sphere is clicked
+let S = null, sel = null;   // "jarvis" when the core is open
 
 async function api(path, body){
   const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json","X-HQ":"1"}, body:JSON.stringify(body)} : {});
@@ -587,7 +524,8 @@ function renderRadar(ps){
     const o = RD.orbit[p.name] || (RD.orbit[p.name] = {ang: -Math.PI/2 + i*2*Math.PI/ps.length, r: orbitTarget(p)});
     const N = {p, i, el, o, col:pcol(p), nr, body:q(".body"), orb:q(".orb"), shadow:q(".shadow"), link:q(".link"), pm:q(".pmnode"), porbit:q(".porbit"), satG:q(".sats"), sats:[]};
     buildSats(N);
-    const openPM = e => { e.stopPropagation(); if (performance.now() - RD.dragEnd > 250) select(p.name); };
+    const open = () => location.assign("/desk#" + encodeURIComponent(p.name)); // projects open in the Agents desk
+    const openPM = e => { e.stopPropagation(); if (performance.now() - RD.dragEnd > 250) open(); };
     N.pm.addEventListener("click", openPM);
     N.pm.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPM(e); } });
     N.body.addEventListener("pointerenter", () => setHover(p.name));
@@ -596,10 +534,10 @@ function renderRadar(ps){
     N.body.addEventListener("blur", () => setHover(null));
     N.body.addEventListener("click", () => {
       if (performance.now() - RD.dragEnd < 250) return;
-      select(p.name);
+      open();
       if (RD.ptr !== "mouse") { setHover(p.name, true); clearTimeout(RD.tapT); RD.tapT = setTimeout(() => setHover(null, true), 5000); }
     });
-    N.body.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(p.name); } });
+    N.body.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
     return N;
   });
   if (RD.cardFor) showCard(RD.cardFor);
@@ -1029,129 +967,17 @@ requestAnimationFrame(frame);
   addEventListener("pointerup", end); addEventListener("pointercancel", end);
 })();
 
-function gauge(q){
-  const has = q.cap && q.used != null, f = has ? Math.min(1, q.used / q.cap) : 0;
-  const col = f >= 1 ? "var(--red)" : f >= .8 ? "var(--amb)" : "var(--cy)";
-  const L = Math.PI * 40;
-  return `<div class="gauge"><svg viewBox="0 0 104 66"><path d="M12 58 A40 40 0 0 1 92 58" fill="none" style="stroke:var(--line)" stroke-width="7" stroke-linecap="round"/>
-    ${has ? `<path d="M12 58 A40 40 0 0 1 92 58" fill="none" style="stroke:${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${L*f} ${L}"/>` : ""}
-    <text x="52" y="54" text-anchor="middle" font-size="16" style="fill:var(--hi)">${q.used ?? "?"}${q.cap ? `<tspan font-size="10" style="fill:var(--mute)">/${q.cap}</tspan>` : ""}</text></svg>
-    <div class="l">${esc(q.label)}</div><div class="n">${q.resets ? "↻ " + esc(q.resets) : ""}</div></div>`;
+function renderDetail(){ // the panel shows Jarvis; projects open in the Agents desk
+  const j = sel === "jarvis" && !!S;
+  document.body.classList.toggle("jsel", j); document.body.classList.toggle("nosel", !j);
+  if (j) renderJarvis();
 }
-
-function renderDetail(){
-  document.body.classList.toggle("jsel", sel === "jarvis");
-  if (sel === "jarvis" && S) { document.body.classList.remove("nosel"); return renderJarvis(); }
-  const p = S && S.projects.find(p => p.name === sel);
-  document.body.classList.toggle("nosel", !p);
-  if (!p) { $("d-title").textContent = "Select a project"; return; }
-  $("d-title").textContent = p.title;
-  $("d-status").textContent = `${p.stage || "idea"} · ${p.status}`;
-  $("d-path").textContent = p.path + (p.exists ? "" : "  (folder missing)");
-  $("d-flags").innerHTML = p.flags.map(f => `<span class="tag amb">▲ ${esc(f)}</span>`).join("");
-  $("d-links").innerHTML = p.links.length ? `<h3>Open</h3><div class="btns">` + p.links.map(l => l.up === false
-    ? `<button class="warn" data-down="${esc(l.label)}" title="Not running">${esc(l.label)} · off</button>`
-    : `<a href="${esc(localLink(l.url))}" target="_blank" rel="noopener"><button>${esc(l.label)}</button></a>`).join("") + `</div>` : "";
-  let c = "";
-  if (p.jobs.length) c += `<h3>Scheduled jobs</h3>` + p.jobs.map(j => `
-    <div class="row"><span class="dot ${j.state}"></span><div class="grow"><div class="t1">${esc(j.title)}</div>
-    <div class="t2">${j.state}${j.pid ? " · pid " + j.pid : ""}${j.exit && j.exit !== "0" && j.state !== "off" ? " · last exit " + esc(j.exit) : ""}</div></div>
-    ${j.state === "off" ? `<button data-a="${j.id}" data-op="start">Start</button>` : `<button class="stop" data-a="${j.id}" data-op="stop">Stop</button>`}</div>`).join("");
-  if (p.actions.length) c += `<h3>Controls</h3><div class="btns">` + p.actions.map(a =>
-    a.kind === "server" ? (a.running ? `<button class="stop" data-a="${a.id}" data-op="stop">Stop ${esc(a.label)}</button>` : `<button data-a="${a.id}" data-op="start" data-label="${esc(a.label)}">Start ${esc(a.label)}</button>`)
-    : `<button class="${a.confirm?"warn":""}" data-a="${a.id}" data-op="run" data-confirm="${a.confirm?1:""}">${esc(a.label)}</button>`).join("") + `</div>`;
-  $("d-controls").innerHTML = c;
-  $("d-controls").querySelectorAll("button[data-a]").forEach(b => b.addEventListener("click", () => act(p, b)));
-  $("d-links").querySelectorAll("button[data-down]").forEach(b => b.addEventListener("click", () => {
-    const s = [...$("d-controls").querySelectorAll("button[data-label]")].find(x => x.dataset.label.toLowerCase() === b.dataset.down.toLowerCase());
-    $("d-out").textContent = `${b.dataset.down} isn't running.` + (s ? " Start it with the flashing button below." : "");
-    if (s) { s.classList.add("flash"); s.scrollIntoView({block:"nearest", behavior:"smooth"}); }
-  }));
-  const qs = p.quotas.filter(q => q.cap);
-  $("d-quotas").innerHTML = qs.length ? `<h3>Limits today</h3><div class="gauges">${qs.map(gauge).join("")}</div>` : "";
-  renderPostQ(p);
-  renderPM(p);
-  $("shared").innerHTML = p.shared.length ? p.shared.map(e => `
-    <div class="row"><span class="dot ${e.where==="hub"||e.sid==="note"?"scheduled":"recent"}"></span><div class="grow">
-    <div class="t1">${esc(e.ask)}<span class="tag">${esc(e.at)}</span><span class="tag">${esc(e.where)}</span></div>
-    ${e.did ? `<div class="t2">${esc(e.did)}</div>` : ""}</div></div>`).join("") : `<div class="empty">Nothing yet. Once the session hooks are on, every Claude session on ${esc(p.title)} adds a line here and reads the others.</div>`;
-  $("c-proj").textContent = p.title;
-}
-
-function renderPostQ(p){
-  const q = p.postq;
-  if (!q) { $("d-postq").innerHTML = ""; return; }
-  const st = s => s === "posted" ? "ok" : s === "needs-you" || s === "failed" ? "alert" : s === "posting" ? "working" : "scheduled";
-  let h = `<h3>Post queue <span class="tag">${q.worker ? "worker posting" : "worker idle"}</span>${q.auto ? `<span class="tag">auto ${esc(q.auto)}</span>` : ""}</h3>`;
-  h += q.candidates.length ? q.candidates.map(c => `<div class="row"><span class="dot"></span><div class="grow"><div class="t1">${esc(c.title)}</div><div class="t2">${esc(c.clip)} · approved, not posted</div></div>
-      <button data-pq="add" data-clip="${esc(c.clip)}">Queue</button></div>`).join("") : `<div class="empty">Nothing approved is waiting to post.</div>`;
-  if (q.queue.length) h += q.queue.map(e => `<div class="row"><span class="dot ${st(e.status)}"></span><div class="grow">
-      <div class="t1">${esc(e.title || e.clip)}<span class="tag${e.status === "needs-you" ? " amb" : ""}">${esc(e.status)}</span><span class="tag">${esc(e.updated || e.queued_at)}</span></div>
-      ${e.note ? `<div class="t2">${esc(e.note)}</div>` : ""}</div>
-      ${e.status === "queued" || e.status === "needs-you" ? `<button class="stop" data-pq="remove" data-clip="${esc(e.clip)}">Remove</button>` : ""}
-      ${e.status === "needs-you" || e.status === "failed" ? `<button data-pq="retry" data-clip="${esc(e.clip)}">Retry</button>` : ""}</div>`).join("");
-  if (q.queue.some(e => e.status === "queued") && !q.worker) h += `<div class="btns" style="margin-top:8px"><button class="warn" data-pq="run" data-confirm="1">Post next clip now</button></div>`;
-  $("d-postq").innerHTML = h;
-  $("d-postq").querySelectorAll("button[data-pq]").forEach(b => b.addEventListener("click", () => pq(p, b)));
-}
-
-async function pq(p, b){
-  const key = "pq" + b.dataset.pq + (b.dataset.clip || "");
-  if (b.dataset.confirm && !pendingConfirm[key]) { pendingConfirm[key] = true; const t = b.textContent; b.textContent = "Tap again: uses Claude allowance";
-    setTimeout(() => { delete pendingConfirm[key]; b.textContent = t; }, 4000); return; }
-  delete pendingConfirm[key];
-  b.disabled = true; $("d-out").textContent = b.dataset.pq === "add" ? "Running the pre-post checks…" : "…";
-  try { const r = await api("/api/postq", {project:p.name, op:b.dataset.pq, clip:b.dataset.clip}); $("d-out").textContent = r.msg; }
-  catch(e) { $("d-out").textContent = "Failed: " + e.message; }
-  b.disabled = false; refresh();
-}
-
 const pendingConfirm = {};
-async function act(p, b){
-  const key = p.name + b.dataset.a;
-  if (b.dataset.confirm && !pendingConfirm[key]) {  // two-tap confirm instead of a browser dialog
-    pendingConfirm[key] = true; const t = b.textContent; b.textContent = "Tap again to confirm";
-    setTimeout(() => { delete pendingConfirm[key]; b.textContent = t; }, 4000); return;
-  }
-  delete pendingConfirm[key];
-  b.disabled = true; $("d-out").textContent = "…";
-  try { const r = await api("/api/action", {project:p.name, action:b.dataset.a, op:b.dataset.op}); $("d-out").textContent = r.msg; }
-  catch(e) { $("d-out").textContent = "Failed: " + e.message; }
-  b.disabled = false; refresh();
-}
-
-async function loadChat(){
-  clearTimeout(chatTimer);
-  if (!sel) return;
-  const c = await api("/api/chat?project=" + encodeURIComponent(sel));
-  const box = $("chat"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-  box.innerHTML = (c.msgs && c.msgs.length) ? c.msgs.map(m => `<div class="msg ${m.role}"><span class="w">${m.role === "you" ? esc((m.who && m.who !== S.viewer ? m.who : "you").toUpperCase()) : "CLAUDE"} · ${esc(m.at)}</span>${esc(m.text)}</div>`).join("")
-    + (c.busy ? `<div class="msg claude"><span class="w">CLAUDE</span>thinking…</div>` : "")
-    : `<div class="empty">No messages with ${esc(projTitle(sel))} yet. Each message uses tokens.</div>`;
-  if (atBottom) box.scrollTop = box.scrollHeight;
-  $("c-send").disabled = !!c.busy;
-  chatTimer = setTimeout(loadChat, c.busy ? 2500 : 15000);
-}
-
-$("c-send").addEventListener("click", async () => {
-  const t = $("c-in").value.trim(); if (!t || !sel) return;
-  $("c-send").disabled = true;
-  const r = await api("/api/chat", {project:sel, text:t});
-  $("c-note").textContent = r.msg === "sent" ? "" : r.msg;
-  if (r.msg === "sent") $("c-in").value = "";
-  loadChat();
-});
-$("c-in").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("c-send").click(); });
-$("n-add").addEventListener("click", async () => {
-  const t = $("n-in").value.trim(); if (!t || !sel) return;
-  await api("/api/note", {project:sel, text:t}); $("n-in").value = ""; refresh();
-});
-
 function select(name){
   sel = name === sel ? null : name;   // clicking the open project again closes its panels
   $("d-out").textContent = "";
   RD.nodes.forEach(N => N.el.classList.toggle("sel", N.p.name === sel));
-  renderDetail(); if (sel !== "jarvis") loadChat();
+  renderDetail();
   if (sel) { const top = $("detail").getBoundingClientRect().top;
     if (top > innerHeight - 140) $("detail").scrollIntoView({behavior:"smooth", block:"start"}); }
 }
@@ -1167,13 +993,19 @@ function renderTicker(){
   if ($("ticker").dataset.h !== html) { $("ticker").innerHTML = html; $("ticker").dataset.h = html; }
 }
 
+function deskCount(){ // what is waiting on the user in the Agents desk: questions, tasks to approve, stuck tasks
+  const b = $("deskbtn"); if (S.viewer) { b.style.display = "none"; return; }
+  const n = S.projects.reduce((a, p) => { const pm = p.pm || {}, r = pm.report || {};
+    return a + (r.ask_user && !r.answered ? 1 : 0) + (pm.tasks || []).filter(t => t.status === "proposed" || t.status === "blocked").length; }, 0);
+  $("deskn").textContent = n || "";
+}
 async function refresh(){
   try { S = await api("/api/state"); } catch(e) { return; }
   if (sel && sel !== "jarvis" && !S.projects.some(p => p.name === sel)) sel = null;
   fxCheck(S.vitals); renderVitals(S.vitals); renderAgents(S.sessions); renderHelpers(S.helpers); renderAllow(S.allowances || []);
   renderRadar(S.projects); renderDetail(); renderTicker();
-  if (S.home && !refresh.homed && S.projects.some(p => p.name === S.home)) { refresh.homed = true; if (!sel) select(S.home); }
   const cn = $("corenum"); if (cn) cn.textContent = S.projects.reduce((a, p) => a + p.working, 0);
+  deskCount();
   jarvisNotices();
   if (RD.cardFor) showCard(RD.cardFor);
 }
@@ -1191,7 +1023,6 @@ function renderJarvis(){
   $("d-title").textContent = "Jarvis";
   $("d-status").textContent = running ? "checking in…" : b.at ? `last check-in ${b.at.slice(5)}` : "no check-in yet";
   $("d-path").textContent = `Daily check-in at ${(J.config || {}).daily_at || "08:30"} · skipped if Claude 5h usage ≥ ${(J.config || {}).max_5h || 70}%`;
-  ["d-flags", "d-links", "d-controls", "d-quotas", "d-postq"].forEach(id => setIf($(id), ""));
   const al = J.alerts || [];
   let h = b.skipped ? `<div class="t2">⏸ ${esc(b.skipped)}</div>` : "";
   h += b.headline ? `<h3>Briefing</h3><div class="t1" style="white-space:normal">${esc(b.headline)}</div>` : `<div class="empty">No briefing yet. Run a check-in, or wait for the daily one.</div>`;
@@ -1211,34 +1042,9 @@ function renderJarvis(){
   $("pm-run").textContent = "Send to Jarvis";
 }
 
-function renderPM(p){
-  const pm = p.pm || {}, r = pm.report || {}, ts = pm.tasks || [];
-  const open = ts.filter(t => !["done", "rejected"].includes(t.status)), done = ts.filter(t => t.status === "done").slice(-3).reverse();
-  let h = `<h3>${esc(pmOf(p))} <span class="tag">${pm.running ? esc(pm.running) + " running…" : "idle"}</span></h3>`;
-  if (r.at) {
-    h += `<div class="t2" style="-webkit-line-clamp:unset">${esc(r.at.slice(5))}${r.goal ? " · " + esc(r.goal) : ""}</div><div class="t1" style="white-space:normal;font-weight:500">${esc(r.summary || "")}</div>`;
-    if (r.ask_user) h += `<div class="row"><span class="dot alert"></span><div class="grow t1" style="white-space:normal">Question for you: ${esc(r.ask_user)}</div></div>`;
-    if ((r.blocked || []).length) h += `<div class="t2" style="-webkit-line-clamp:unset">Blocked: ${r.blocked.map(esc).join("; ")}</div>`;
-  } else h += `<div class="empty">No manager review yet. Ask it something below, or leave the box empty for a general review.</div>`;
-  const st = s => ({proposed:"scheduled", approved:"recent", doing:"working", blocked:"alert", done:"ok"})[s] || "";
-  if (open.length) h += `<h3>Tasks</h3>` + open.map(t => `<div class="row"><span class="dot ${st(t.status)}"></span><div class="grow">
-      <div class="t1" style="white-space:normal">#${t.id} ${esc(t.title)}<span class="tag">${esc(t.status)}</span>${t.size === "big" ? `<span class="tag">big</span>` : ""}</div>
-      <div class="t2">${esc(t.note || t.why || "")}</div></div>
-      ${t.status === "proposed" ? `<button class="warn" data-op="approve" data-t="${t.id}">Approve</button><button class="stop" data-op="reject" data-t="${t.id}">✕</button>` : ""}
-      ${t.status === "blocked" ? `<button class="warn" data-op="retry" data-t="${t.id}">Retry</button><button class="stop" data-op="reject" data-t="${t.id}">✕</button>` : ""}</div>`).join("");
-  if (done.length) h += `<h3>Recently done</h3>` + done.map(t => `<div class="row"><span class="dot ok"></span><div class="grow"><div class="t1">#${t.id} ${esc(t.title)}</div><div class="t2">${esc(t.note || "")}</div></div></div>`).join("");
-  if (setIf($("d-pm"), h)) $("d-pm").querySelectorAll("button[data-op]").forEach(b => b.addEventListener("click", () => {
-    const go = async () => { b.disabled = true; const r = await api("/api/pm", {project:p.name, op:b.dataset.op, task:+b.dataset.t}); $("d-out").textContent = r.msg; refresh(); };
-    b.dataset.op === "reject" ? go() : twoTap(b, go);
-  }));
-  $("pm-in").placeholder = `Ask the ${p.title} manager (empty = general review)…`;
-  $("pm-run").textContent = pm.running ? "Manager busy" : "Run manager";
-  $("pm-run").disabled = !!pm.running;
-}
-
 $("pm-run").addEventListener("click", () => twoTap($("pm-run"), async () => {
   const goal = $("pm-in").value.trim();
-  const r = sel === "jarvis" ? await api("/api/jarvis", {op:"delegate", goal}) : await api("/api/pm", {project:sel, op:"run", goal});
+  const r = await api("/api/jarvis", {op:"delegate", goal});
   $("d-out").textContent = r.msg; if (!/which project|what should/i.test(r.msg)) $("pm-in").value = ""; refresh();
 }));
 
@@ -1463,17 +1269,14 @@ async function command(raw){
     for (const w of [p.title, p.name, ...tw]) msg = msg.replace(new RegExp("^\\s*(the\\s+)?" + w.replace(/[^a-z0-9]/gi, ".?") + "['’]?s?[\\s,:]*", "i"), "");
     msg = msg.replace(/^\s*(to|that)\s+/i, "").trim();
     if (!msg) return say(`What should I tell ${p.title}?`, raw);
-    if (sel !== p.name) select(p.name);
-    $("c-in").value = msg.charAt(0).toUpperCase() + msg.slice(1);
-    V.pending = {run: async () => { $("c-send").click(); say(`Sent to ${p.title}. Claude is working on it.`); }, cancel: () => { $("c-in").value = ""; }};
-    return say(`Ready to send to ${p.title}. Say send, or tap Send.`, raw);
+    V.pending = {run: async () => { const r = await api("/api/desk", {op:"send", project:p.name, text:msg}); say(r.msg); refresh(); }};
+    return say(`Send to the ${pmOf(p)}: ${msg}? Say confirm.`, raw);
   }
   // run controls: always confirmed by voice before anything changes
   if (Object.keys(VERBS).some(v => t.includes(" " + v + " ")) || / (pause|resume|restart|run) /.test(t)) {
     const c = findControl(t);
     if (c) {
       const what = c.op === "run" ? c.label : `${c.op} ${c.label}`;
-      if (sel !== c.p.name) select(c.p.name);
       V.pending = {run: async () => {
         try { const r = await api("/api/action", {project:c.p.name, action:c.id, op:c.op}); $("d-out").textContent = r.msg; say(r.msg || "Done."); }
         catch(e) { say("That failed: " + e.message); }
@@ -1483,7 +1286,7 @@ async function command(raw){
     }
   }
   const p = findProject(t);
-  if (p) { if (sel !== p.name) select(p.name); return say(`${p.title}. ${p.flags.length ? p.flags[0].toLowerCase() + ", " : ""}${p.status}.`, raw); }
+  if (p) { say(`${p.title}.`, raw); return setTimeout(() => location.assign("/desk#" + encodeURIComponent(p.name)), 900); }
   return say("I didn't catch a command. Say help for examples.", raw);
 }
 
@@ -1498,7 +1301,7 @@ async function command(raw){
 })();
 
 setTheme(curTheme());
-refresh().then(loadChat);
+refresh();
 /* ── performance safeguards ──
    idle (window not in front): map ~10 fps, CSS animations paused, refresh every 15 s; hidden: no drawing, refresh every 30 s.
    eco (auto): Mac throttling, CPU > 70 % for 2 checks (10 s), or the page drawing < 40 fps -> static floor, no blur, map 30 fps.

@@ -438,10 +438,8 @@ def brief(why="manual"):
     return _start("jarvis", "jarvis", "Jarvis check-in", job)
 
 
-def delegate(goal):
-    """Route a goal to the right project's manager. Name match first, then a free helper AI."""
-    goal = goal.strip()
-    if not goal: return "What should I do?"
+def route(goal, private=False):
+    """Which project a request is about: name match first, then a helper AI (local-only when private). None if unsure."""
     ps = H.load_projects(); low = " " + re.sub(r"[^a-z0-9 ]", " ", goal.lower()) + " "
     hit = [p for p in ps if f" {p['name'].replace('-', ' ')} " in low or f" {p['title'].lower().replace(chr(39), '')} " in low.replace(chr(39), "")
            or any(len(w) > 3 and f" {w} " in low for w in re.sub(r"[^a-z ]", "", p["title"].lower()).split())]
@@ -450,15 +448,22 @@ def delegate(goal):
         if ask:
             menu = "\n".join(f"{p['name']}: {p['title']}" for p in ps)
             try:
-                r = subprocess.run([ask, "--use", "openrouter", f"Which project does this request belong to? Reply with ONLY the project id, or 'none'.\nProjects:\n{menu}\nRequest: {goal}"],
+                r = subprocess.run([ask, *(["--private"] if private else ["--use", "openrouter"]), f"Which project does this request belong to? Reply with ONLY the project id, or 'none'.\nProjects:\n{menu}\nRequest: {goal}"],
                                    capture_output=True, text=True, timeout=120, env=H._env(), stdin=subprocess.DEVNULL)
                 pick = (r.stdout or "").strip().split()[0].strip("`'\".").lower() if r.stdout.strip() else ""
                 hit = [p for p in ps if p["name"] == pick]
             except (OSError, subprocess.TimeoutExpired, IndexError):
                 hit = []
-    if len(hit) != 1:
+    return hit[0] if len(hit) == 1 else None
+
+
+def delegate(goal):
+    """Route a goal to the right project's manager and start it now."""
+    goal = goal.strip()
+    if not goal: return "What should I do?"
+    p = route(goal)
+    if not p:
         return "Which project is that for? Say the project name with the request."
-    p = hit[0]
     res = pm_run(p["name"], goal, "manual")
     return f"Handed to the {p['title']} manager. " + ("It's working on it." if res.endswith("started") else res)
 
@@ -489,3 +494,67 @@ def scheduler():
         except Exception:
             pass
         time.sleep(60)
+
+
+# ─── the Agents desk (desk.html): one place to talk to every PM ────
+def _md_title(f):
+    for line in f.read_text(errors="ignore").splitlines():
+        if line.startswith("# "): return line[2:].strip()
+    return f.stem
+
+
+def desk():
+    r = runs(); ok, why = budget_ok()
+    st = {p["name"]: p for p in H.state()["projects"]}; out = []
+    for p in H.load_projects():
+        n = p["name"]; d = adir(n)
+        ob = sorted((d / "outbox").glob("*.md"))[-12:]
+        out.append({
+            "name": n, "title": p.get("title", n), "color": p.get("color", ""), "stage": p.get("stage", "idea"),
+            "pm": H.pm_name(p), "private": bool(p.get("private")), "folder": str(d),
+            "running": r.get(n, {}).get("label") if n in r else None,
+            "role": (d / "ROLE.md").read_text() if (d / "ROLE.md").exists() else "",
+            "inbox": [{"file": f.name, "text": f.read_text(errors="ignore")[:600]} for f in inbox_pending(n)],
+            "outbox": [{"file": f.name, "title": _md_title(f), "body": f.read_text(errors="ignore")[:6000]} for f in reversed(ob)],
+            "tasks": tasks(n)[-30:], "report": report(n),
+            **{k: st.get(n, {}).get(k) for k in ("status", "path", "flags", "links", "jobs", "actions", "quotas", "postq", "shared")}})
+    return {"projects": out, "alerts": list(H._read_json(JD / "alerts.json", {}).values()),
+            "budget": {"ok": ok, "why": why}, "now": now()}
+
+
+SAFE_FILE = re.compile(r"^[\w.-]+\.(md|txt)$")
+
+
+def desk_op(j):
+    op, text = str(j.get("op", "")), str(j.get("text", "")).strip()
+    name = str(j.get("project", ""))
+    if op == "send":
+        if not text: return {"msg": "Type a request first."}
+        if name == "auto":
+            reg = route(text, private=True)   # routing stays on this Mac: requests can be private
+            if not reg: return {"msg": "I couldn't tell which project that's for. Pick one and send again.", "pick": True}
+            name = reg["name"]
+        if not _reg(name): return {"msg": "no such project"}
+        inbox_add(name, text[:4000], who="desk")
+        return {"msg": f"Sent to {H.pm_name(_reg(name))}. It runs in the background; you can close this page.", "project": name}
+    reg = _reg(name)
+    if not reg: return {"msg": "no such project"}
+    d = adir(name)
+    if op == "reply":
+        if not text: return {"msg": "Type an answer first."}
+        rep = report(name); q = rep.get("ask_user", "")
+        inbox_add(name, f"The user answered your question.\nQuestion: {q}\nAnswer: {text[:3000]}\n\nCarry on with that in mind.", who="reply")
+        rep["answered"] = now(); H._write_json(d / "report.json", rep)
+        return {"msg": f"Answer sent to {H.pm_name(reg)}."}
+    if op == "dismiss":   # the question no longer matters
+        rep = report(name); rep["answered"] = now(); H._write_json(d / "report.json", rep)
+        return {"msg": "Question dismissed."}
+    if op == "role":
+        (d / "ROLE.md").write_text(text[:6000] + "\n")
+        return {"msg": "Standing orders saved. The PM reads them at the start of every run."}
+    if op == "cancel":
+        f = str(j.get("file", ""))
+        if not SAFE_FILE.match(f) or not (d / "inbox" / f).is_file(): return {"msg": "That request isn't waiting any more."}
+        (d / "inbox" / f).rename(d / "inbox" / "done" / ("cancelled-" + f))
+        return {"msg": "Request cancelled."}
+    return {"msg": "bad op"}

@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>H.Q. · Desk</title>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("hq.theme")||"jarvis"}catch(e){document.documentElement.dataset.theme="jarvis"}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
+<style>
+/* ── the desk: one calm place to talk to every project's manager ── */
+*{box-sizing:border-box}
+html{background:radial-gradient(ellipse 80% 50% at 50% 0%,color-mix(in srgb,var(--cy) 8%,transparent),transparent 70%),var(--bg);min-height:100%}
+body{margin:0;color:var(--txt);font:17px/1.45 var(--body);min-height:100vh}
+a{color:var(--cy)}
+button{--bc:var(--cy);font:600 14px var(--body);letter-spacing:.05em;color:var(--bc);text-transform:uppercase;cursor:pointer;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--bc) 18%,transparent),color-mix(in srgb,var(--bc) 5%,transparent));
+  border:1px solid color-mix(in srgb,var(--bc) 45%,transparent);border-radius:7px;padding:7px 14px}
+button:disabled{opacity:.45;cursor:default}
+button.warn{--bc:var(--amb)} button.stop{--bc:var(--red)} button.ghost{--bc:var(--mute);background:none}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line);
+  background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.logo{font:700 20px var(--hud);letter-spacing:.4em;color:var(--cy);text-decoration:none;text-shadow:0 0 14px var(--glowc)}
+.crumb{font:500 12px var(--hud);letter-spacing:.2em;color:var(--mute)}
+.back{font:600 12px var(--hud);letter-spacing:.18em;color:var(--cy);text-decoration:none;border:1px solid var(--line2);border-radius:16px;padding:6px 13px;
+  background:color-mix(in srgb,var(--cy) 10%,transparent);box-shadow:0 0 12px -4px var(--glowc)}
+.wrap{display:grid;grid-template-columns:230px 1fr;gap:22px;max-width:1180px;margin:0 auto;padding:18px}
+nav{display:flex;flex-direction:column;gap:6px;position:sticky;top:76px;align-self:start}
+nav button{--bc:var(--mute);display:flex;align-items:center;gap:9px;text-align:left;text-transform:none;font:600 16px var(--body);
+  letter-spacing:0;background:none;border-color:transparent;padding:9px 11px}
+nav button[aria-current="true"]{--bc:var(--hi);background:color-mix(in srgb,var(--cy) 13%,transparent);border-color:var(--line2)}
+nav i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--c,var(--cy));box-shadow:0 0 8px var(--c,var(--cy))}
+nav .n{margin-left:auto;font:700 11px var(--hud);color:var(--bg);background:var(--amb);border-radius:10px;padding:2px 7px}
+nav .busy{margin-left:auto;font:500 10px var(--hud);letter-spacing:.1em;color:var(--cy);animation:pulse 1.4s infinite}
+nav .n+.busy{margin-left:6px}
+@keyframes pulse{50%{opacity:.4}}
+.card{background:color-mix(in srgb,var(--panel) 86%,transparent);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:18px}
+h2{font:700 13px var(--hud);letter-spacing:.22em;color:var(--cy);margin:0 0 12px;text-transform:uppercase}
+h2 small{font:500 11px var(--body);letter-spacing:.04em;color:var(--mute);text-transform:none;margin-left:8px}
+textarea,select{width:100%;font:16px/1.4 var(--body);color:var(--txt);background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:10px 12px}
+textarea{resize:vertical;min-height:84px}
+select{width:auto}
+.compose .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.compose .bar .hint{color:var(--mute);font-size:14px;flex:1;min-width:180px}
+.msg{min-height:1.4em;color:var(--grn);font-size:15px;margin-top:8px}
+.msg.bad{color:var(--amb)}
+.item{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0;padding-top:2px}
+.item .dot{width:9px;height:9px;border-radius:50%;margin-top:8px;flex:none;background:var(--c,var(--cy))}
+.item .grow{flex:1;min-width:0}
+.item .t1{font-weight:600;color:var(--hi)}
+.item .t2{color:var(--mute);font-size:15px}
+.item .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.item textarea{min-height:60px;margin-top:8px}
+.who{font:500 10px var(--hud);letter-spacing:.12em;color:var(--c,var(--cy));border:1px solid color-mix(in srgb,var(--c,var(--cy)) 45%,transparent);border-radius:4px;padding:1px 6px;margin-right:6px;white-space:nowrap}
+.kind{font:500 10px var(--hud);letter-spacing:.12em;color:var(--mute);margin-right:6px}
+.empty{color:var(--mute);font-size:15px}
+details.out{border-top:1px solid var(--line);padding:10px 0}
+details.out:first-of-type{border-top:0;padding-top:0}
+details.out summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline}
+details.out summary::-webkit-details-marker{display:none}
+details.out summary .t1{font-weight:600;color:var(--hi);flex:1}
+details.out summary .t2{color:var(--mute);font-size:13px;white-space:nowrap}
+.md{padding:8px 0 4px 2px;font-size:16px}
+.md h3{font:700 12px var(--hud);letter-spacing:.16em;color:var(--cy2);margin:12px 0 4px;text-transform:uppercase}
+.md p{margin:6px 0}.md ul{margin:4px 0;padding-left:20px}
+.md code{font:14px ui-monospace,Menlo,monospace;background:var(--surface);padding:1px 5px;border-radius:4px}
+.status{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mute);font-size:15px;margin-bottom:14px}
+.status b{color:var(--txt);font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.tl{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line);align-items:baseline}
+.tl:first-of-type{border-top:0}
+.tl .st{font:500 10px var(--hud);letter-spacing:.1em;width:74px;flex:none;color:var(--mute)}
+.tl .st.doing{color:var(--cy)} .tl .st.blocked{color:var(--amb)} .tl .st.done{color:var(--grn)} .tl .st.approved{color:var(--cy2)}
+.tl .grow{flex:1}
+.tl button{padding:4px 10px;font-size:12px}
+@media (max-width:820px){
+  .wrap{grid-template-columns:1fr;padding:12px;gap:12px}
+  nav{flex-direction:row;overflow-x:auto;position:sticky;top:58px;z-index:4;background:var(--bg);padding:6px 0;margin:0 -12px;padding:6px 12px}
+  nav button{white-space:nowrap;flex:none}
+  .grid2{grid-template-columns:1fr}
+  header{padding:10px 14px}.crumb{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="/" title="Back to HQ">H.Q.</a>
+  <a class="back" href="/">◂ HQ</a>
+  <div class="crumb">AGENTS DESK</div>
+</header>
+<div class="wrap">
+  <nav id="nav" aria-label="Projects"></nav>
+  <main>
+    <div class="card compose">
+      <h2 id="c-h">Tell the agents anything</h2>
+      <textarea id="c-in" placeholder="Say what you want done, in your own words. Mention the project or pick it below; HQ files it with the right manager."></textarea>
+      <div class="bar">
+        <select id="c-to" aria-label="Send to"></select>
+        <span class="hint">Runs in the background. You can close this page; the answer lands under Results.</span>
+        <button id="c-send">Send</button>
+      </div>
+      <div class="msg" id="c-msg"></div>
+    </div>
+    <div class="card"><h2>Needs you <small id="needs-sub"></small></h2><div id="needs"></div></div>
+    <div id="proj"></div>
+    <div class="card"><h2>Results <small>newest first, from every manager and worker</small></h2><div id="results"></div></div>
+  </main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+async function api(path, body){
+  const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json", "X-HQ":"1"}, body:JSON.stringify(body)} : {});
+  if (r.status === 401) { location.href = "/"; throw new Error("login"); }
+  return r.json();
+}
+let D = null, view = decodeURIComponent(location.hash.slice(1)) || "all";
+const P = n => D.projects.find(p => p.name === n);
+const col = p => p ? (p.color || "var(--cy)") : "var(--cy)";
+const when = f => { const m = /^(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)/.exec(f || ""); return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}` : ""; };
+
+function md(t){ // the outbox files are simple markdown: headings, bullets, bold, code
+  const lines = esc(t).split("\n"); let h = "", ul = false;
+  const inl = s => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/_(\d{4}-[^_]+)_/g, "<i>$1</i>");
+  for (const l of lines) {
+    if (/^- /.test(l)) { if (!ul) { h += "<ul>"; ul = true; } h += `<li>${inl(l.slice(2))}</li>`; continue; }
+    if (ul) { h += "</ul>"; ul = false; }
+    if (/^# /.test(l)) continue;                       // the title is already shown
+    if (/^##+ /.test(l)) h += `<h3>${inl(l.replace(/^#+ /, ""))}</h3>`;
+    else if (l.trim()) h += `<p>${inl(l)}</p>`;
+  }
+  return h + (ul ? "</ul>" : "");
+}
+
+// everything that is waiting on the user, across projects (or one project)
+function needs(p){
+  const out = [], r = p.report || {};
+  if (r.ask_user && !r.answered) out.push({k:"question", p, r});
+  for (const t of p.tasks || []) if (t.status === "proposed" || t.status === "blocked") out.push({k:t.status, p, t});
+  for (const a of D.alerts) if (a.project === p.name && !/^Task blocked/.test(a.text)) out.push({k:"alert", p, a});
+  return out;
+}
+const scope = () => view === "all" ? D.projects : [P(view)].filter(Boolean);
+
+function renderNav(){
+  const all = D.projects.reduce((n, p) => n + needs(p).length, 0);
+  const btn = (id, label, c, n, busy) => `<button data-v="${esc(id)}" aria-current="${view === id}" style="--c:${c}"><i></i>${esc(label)}${n ? `<span class="n">${n}</span>` : ""}${busy ? `<span class="busy">WORKING</span>` : ""}</button>`;
+  $("nav").innerHTML = btn("all", "Everything", "var(--cy)", all, D.projects.some(p => p.running))
+    + D.projects.map(p => btn(p.name, p.title, col(p), needs(p).length, p.running)).join("");
+  $("nav").querySelectorAll("button").forEach(b => b.onclick = () => { view = b.dataset.v; location.hash = view === "all" ? "" : view; render(); });
+}
+
+function renderCompose(){
+  const sel = $("c-to"), cur = view === "all" ? (sel.dataset.user || "auto") : view;
+  sel.innerHTML = `<option value="auto">Auto: HQ picks the project</option>` + D.projects.map(p => `<option value="${esc(p.name)}">${esc(p.pm)} · ${esc(p.title)}</option>`).join("");
+  sel.value = cur;
+  $("c-h").textContent = view === "all" ? "Tell the agents anything" : `Tell the ${P(view)?.pm || "manager"}`;
+}
+$("c-to").onchange = () => { $("c-to").dataset.user = $("c-to").value; };
+
+function renderNeeds(){
+  const items = scope().flatMap(needs);
+  $("needs-sub").textContent = items.length ? `${items.length} waiting` : "";
+  if (!items.length) { $("needs").innerHTML = `<div class="empty">Nothing is waiting on you${view === "all" ? "" : " here"}. Send a request above, or let the managers work.</div>`; return; }
+  const order = {question:0, blocked:1, proposed:2, alert:3};
+  items.sort((a, b) => order[a.k] - order[b.k]);
+  $("needs").innerHTML = items.map((x, i) => {
+    const who = `<span class="who" style="--c:${col(x.p)}">${esc(x.p.pm)}</span>`;
+    if (x.k === "question") return `<div class="item" style="--c:${col(x.p)}"><span class="dot"></span><div class="grow">
+        <div><span class="kind">QUESTION</span>${who}</div><div class="t1">${esc(x.r.ask_user)}</div>
+        <textarea data-i="${i}" placeholder="Your answer…"></textarea>
+        <div class="acts"><button data-do="reply" data-i="${i}">Answer</button><button class="ghost" data-do="dismiss" data-i="${i}">Doesn't matter now</button></div></div></div>`;
+    if (x.k === "alert") return `<div class="item" style="--c:var(--amb)"><span class="dot"></span><div class="grow">
+        <div><span class="kind">PROBLEM</span>${who}</div><div class="t1">${esc(x.a.text)}</div>
+        <div class="t2">Since ${esc(x.a.first)}. New problems go to the manager's inbox automatically.</div></div></div>`;
+    const t = x.t;
+    return `<div class="item" style="--c:${x.k === "blocked" ? "var(--amb)" : col(x.p)}"><span class="dot"></span><div class="grow">
+        <div><span class="kind">${x.k === "blocked" ? "STUCK TASK" : "APPROVE?"}</span>${who}${t.size === "big" ? `<span class="kind">BIG</span>` : ""}</div>
+        <div class="t1">#${t.id} ${esc(t.title)}</div><div class="t2">${esc(x.k === "blocked" ? (t.note || "") : (t.why || ""))}</div>
+        <div class="acts">${x.k === "blocked" ? `<button class="warn" data-do="retry" data-i="${i}">Try again</button>` : `<button class="warn" data-do="approve" data-i="${i}">Approve, start a worker</button>`}
+        <button class="stop" data-do="reject" data-i="${i}">No</button></div></div></div>`;
+  }).join("");
+  $("needs").querySelectorAll("button[data-do]").forEach(b => b.onclick = () => needAct(b, items[+b.dataset.i]));
+}
+
+const confirmTap = (b, go) => { // a second tap within 4 s confirms anything that uses Claude allowance
+  if (b.dataset.armed) { delete b.dataset.armed; return go(); }
+  b.dataset.armed = 1; const t = b.textContent; b.textContent = "Tap again (uses Claude)";
+  setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; b.textContent = t; } }, 4000);
+};
+function say(m, bad){ $("c-msg").textContent = m || ""; $("c-msg").className = "msg" + (bad ? " bad" : ""); }
+async function needAct(b, x){
+  const name = x.p.name, d = b.dataset.do;
+  if (d === "reply") {
+    const text = $("needs").querySelector(`textarea[data-i="${b.dataset.i}"]`).value.trim();
+    if (!text) return say("Type an answer first.", true);
+    b.disabled = true; const r = await api("/api/desk", {op:"reply", project:name, text}); say(r.msg); return load();
+  }
+  if (d === "dismiss") { const r = await api("/api/desk", {op:"dismiss", project:name}); say(r.msg); return load(); }
+  const go = async () => { b.disabled = true; const r = await api("/api/pm", {project:name, op:d, task:x.t.id}); say(r.msg); load(); };
+  d === "reject" ? go() : confirmTap(b, go);
+}
+
+function renderProject(){
+  const p = view === "all" ? null : P(view);
+  if (!p) { $("proj").innerHTML = ""; return; }
+  const ts = p.tasks || [], r = p.report || {};
+  const open = ts.filter(t => ["doing", "approved"].includes(t.status)), done = ts.filter(t => t.status === "done").slice(-5).reverse();
+  const nOpen = ts.filter(t => !["done", "rejected"].includes(t.status)).length, nDone = ts.filter(t => t.status === "done").length;
+  const old = $("role-in"), keep = old && old.dataset.dirty ? old.value : null;
+  $("proj").innerHTML = `<div class="card" style="border-color:color-mix(in srgb,${col(p)} 40%,transparent)">
+      <h2 style="color:${col(p)}">${esc(p.title)} <small>${esc(p.pm)}</small></h2>
+      <div class="status"><span>Stage <b>${esc(p.stage)}</b></span><span>Now <b>${p.running ? esc(p.running) + " working…" : "idle"}</b></span>
+        <span>Tasks <b>${nDone} done · ${nOpen} open</b></span><span>Last review <b>${esc(r.at || "never")}</b></span>${p.private ? `<span><b>private</b>: stays on this Mac</span>` : ""}</div>
+      ${r.summary ? `<div class="md"><p>${esc(r.summary)}</p></div>` : `<div class="empty">No review yet. Send it a request above.</div>`}
+    </div>
+    ${controls(p)}
+    <div class="grid2">
+      <div class="card"><h2>In progress</h2>${open.length ? open.map(t => `<div class="tl"><span class="st ${t.status}">${t.status.toUpperCase()}</span><div class="grow">#${t.id} ${esc(t.title)}</div></div>`).join("") : `<div class="empty">No worker running.</div>`}
+        <h2 style="margin-top:16px">Waiting to run</h2>${p.inbox.length ? p.inbox.map(f => `<div class="tl"><span class="st">QUEUED</span><div class="grow">${esc(f.text.slice(0, 220))}</div><button class="ghost" data-cancel="${esc(f.file)}">Cancel</button></div>`).join("") : `<div class="empty">Inbox empty.</div>`}
+        <h2 style="margin-top:16px">Recently done</h2>${done.length ? done.map(t => `<div class="tl"><span class="st done">DONE</span><div class="grow">#${t.id} ${esc(t.title)}</div></div>`).join("") : `<div class="empty">Nothing finished yet.</div>`}
+      </div>
+      <div class="card"><h2>Standing orders <small>what this manager always keeps in mind</small></h2>
+        <textarea id="role-in" style="min-height:200px"></textarea>
+        <div class="bar" style="display:flex;gap:10px;align-items:center;margin-top:10px"><span class="empty" style="flex:1">Goals, priorities, what "finished" means, things never to do.</span><button id="role-save">Save</button></div>
+      </div>
+    </div>`;
+  $("proj").querySelectorAll("[data-a],[data-pq]").forEach(b => b.onclick = () => {
+    const go = async () => { b.disabled = true; say("…");
+      const r = b.dataset.a ? await api("/api/action", {project:p.name, action:b.dataset.a, op:b.dataset.op}) : await api("/api/postq", {project:p.name, op:b.dataset.pq, clip:b.dataset.clip});
+      say(r.msg); load(); };
+    b.dataset.confirm ? confirmTap(b, go) : go(); });
+  const ni = $("note-in"); if (ni) $("note-add").onclick = async () => { if (!ni.value.trim()) return; await api("/api/note", {project:p.name, text:ni.value.trim()}); ni.value = ""; load(); };
+  const ta = $("role-in"); ta.value = keep ?? p.role; if (keep !== null) ta.dataset.dirty = 1;
+  ta.oninput = () => { ta.dataset.dirty = 1; };
+  $("role-save").onclick = async () => { const r = await api("/api/desk", {op:"role", project:p.name, text:ta.value}); delete ta.dataset.dirty; say(r.msg); load(); };
+  $("proj").querySelectorAll("[data-cancel]").forEach(b => b.onclick = async () => { const r = await api("/api/desk", {op:"cancel", project:p.name, file:b.dataset.cancel}); say(r.msg); load(); });
+}
+
+const link = u => { const h = location.hostname; if (h === "127.0.0.1" || h === "localhost") return u; const x = new URL(u); return `https://${h}:${x.port}${x.pathname}`; }; // phone: the Mac over Tailscale
+function controls(p){ // what used to be the HUD's project panel: links, jobs, controls, post queue, limits, shared log
+  const B = (attrs, label, cls = "") => `<button class="${cls}" ${attrs}>${esc(label)}</button>`;
+  let c = (p.flags || []).map(f => `<span class="kind" style="color:var(--amb)">▲ ${esc(f)}</span>`).join("")
+    + (p.links || []).map(l => l.up === false ? `<span class="kind">${esc(l.label)} · OFF</span>` : `<a href="${esc(link(l.url))}" target="_blank" rel="noopener">${B("", l.label, "ghost")}</a>`).join(" ");
+  c += (p.jobs || []).map(j => `<div class="tl"><span class="st ${j.state === "off" ? "" : "done"}">${esc(j.state.toUpperCase())}</span><div class="grow">${esc(j.title)}${j.exit && j.exit !== "0" && j.state !== "off" ? ` <span class="kind" style="color:var(--amb)">EXIT ${esc(j.exit)}</span>` : ""}</div>
+      ${j.state === "off" ? B(`data-a="${j.id}" data-op="start"`, "Start") : B(`data-a="${j.id}" data-op="stop"`, "Stop", "stop")}</div>`).join("");
+  if ((p.actions || []).length) c += `<div class="acts" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">` + p.actions.map(a => a.kind === "server"
+      ? (a.running ? B(`data-a="${a.id}" data-op="stop"`, "Stop " + a.label, "stop") : B(`data-a="${a.id}" data-op="start"`, "Start " + a.label))
+      : B(`data-a="${a.id}" data-op="run" ${a.confirm ? 'data-confirm="1"' : ""}`, a.label, a.confirm ? "warn" : "")).join("") + `</div>`;
+  const q = (p.quotas || []).filter(q => q.cap);
+  if (q.length) c += `<div class="status" style="margin:12px 0 0">${q.map(q => `<span>${esc(q.label)} <b style="color:${q.used >= q.cap ? "var(--red)" : "var(--txt)"}">${q.used ?? "?"}/${q.cap}</b></span>`).join("")}</div>`;
+  const pq = p.postq; let h = c ? `<div class="card"><h2>Controls <small>${esc(p.status || "")}</small></h2>${c}</div>` : "";
+  if (pq) h += `<div class="card"><h2>Post queue <small>${pq.worker ? "worker posting" : "worker idle"}${pq.auto ? " · auto " + esc(pq.auto) : ""}</small></h2>`
+    + pq.candidates.map(x => `<div class="tl"><span class="st">READY</span><div class="grow">${esc(x.title)}</div>${B(`data-pq="add" data-clip="${esc(x.clip)}"`, "Queue")}</div>`).join("")
+    + pq.queue.map(e => `<div class="tl"><span class="st ${e.status === "posted" ? "done" : /needs|fail/.test(e.status) ? "blocked" : e.status === "posting" ? "doing" : ""}">${esc(e.status.toUpperCase())}</span><div class="grow">${esc(e.title || e.clip)}${e.note ? `<div class="empty">${esc(e.note)}</div>` : ""}</div>
+        ${["queued", "needs-you"].includes(e.status) ? B(`data-pq="remove" data-clip="${esc(e.clip)}"`, "Remove", "stop") : ""}${["needs-you", "failed"].includes(e.status) ? B(`data-pq="retry" data-clip="${esc(e.clip)}"`, "Retry") : ""}</div>`).join("")
+    + (!pq.candidates.length && !pq.queue.length ? `<div class="empty">Nothing approved is waiting to post.</div>` : "")
+    + (pq.queue.some(e => e.status === "queued") && !pq.worker ? `<div style="margin-top:10px">${B('data-pq="run" data-confirm="1"', "Post next now", "warn")}</div>` : "") + `</div>`;
+  h += `<div class="card"><h2>Shared log <small>every Claude session on this project reads it</small></h2>`
+    + ((p.shared || []).slice(0, 12).map(e => `<div class="tl"><span class="st">${esc(e.at)}</span><div class="grow">${esc(e.ask)}${e.did ? `<div class="empty">${esc(e.did)}</div>` : ""}</div></div>`).join("") || `<div class="empty">Nothing yet.</div>`)
+    + `<div style="display:flex;gap:8px;margin-top:10px"><textarea id="note-in" style="min-height:42px" placeholder="A note every session on this project will see"></textarea><button id="note-add">Add</button></div></div>`;
+  return h;
+}
+function renderResults(){
+  const all = scope().flatMap(p => p.outbox.map(o => ({...o, p}))).sort((a, b) => b.file.localeCompare(a.file)).slice(0, 25);
+  const open = new Set([...$("results").querySelectorAll("details[open]")].map(d => d.dataset.f));
+  $("results").innerHTML = all.length ? all.map((o, i) => `<details class="out" data-f="${esc(o.file)}"${open.has(o.file) || (!open.size && i === 0 && !$("results").dataset.seen) ? " open" : ""}>
+      <summary><span class="who" style="--c:${col(o.p)}">${esc(o.p.pm)}</span><span class="t1">${esc(o.title)}</span><span class="t2">${when(o.file)}</span></summary>
+      <div class="md">${md(o.body)}</div></details>`).join("") : `<div class="empty">No results yet. They appear here as managers and workers finish.</div>`;
+  $("results").dataset.seen = 1;
+}
+
+function render(){
+  if (!D) return;
+  renderNav(); renderCompose(); renderNeeds();
+  if (!$("proj").contains(document.activeElement) || document.activeElement.tagName === "BUTTON") renderProject(); // don't wipe what you're typing
+  renderResults();
+  if (!D.budget.ok) say(`Background runs are paused: ${D.budget.why}. Requests wait in the inbox until usage drops.`, true);
+}
+async function load(){
+  try { D = await api("/api/desk"); } catch(e) { return; }
+  const busy = document.activeElement && document.activeElement.tagName === "TEXTAREA" && document.activeElement.id !== "c-in" && !$("proj").contains(document.activeElement);
+  if (!busy) render(); else { renderNav(); renderResults(); }
+}
+$("c-send").onclick = async () => {
+  const text = $("c-in").value.trim(); if (!text) return say("Type a request first.", true);
+  $("c-send").disabled = true; say("Filing it…");
+  try {
+    const r = await api("/api/desk", {op:"send", project:$("c-to").value, text});
+    say(r.msg, !!r.pick); if (!r.pick) $("c-in").value = ""; if (r.pick) $("c-to").focus();
+  } finally { $("c-send").disabled = false; load(); }
+};
+$("c-in").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("c-send").click(); });
+window.addEventListener("hashchange", () => { view = decodeURIComponent(location.hash.slice(1)) || "all"; render(); });
+load(); setInterval(() => { if (!document.hidden) load(); }, 6000);
+</script>
+</body>
+</html>

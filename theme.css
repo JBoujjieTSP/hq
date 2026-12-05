@@ -1,0 +1,41 @@
+/* HQ themes: every colour on the hub and the desk comes from these tokens */
+:root,:root[data-theme="jarvis"]{
+  --bg:#02070d; --panel:#061724; --surface:#02101a; --cy:#3ff2ff; --cy2:#8be9ff; --cy-dim:#1d8fa0;
+  --txt:#cdfaff; --mute:#6aa7b3; --hi:#e8fdff; --amb:#ffb547; --red:#ff5468; --grn:#7cff9e;
+  --drop:rgba(0,0,0,.7); --shade:#000; --spec:.55; --glowc:color-mix(in srgb,var(--cy) 55%,transparent);
+  color-scheme:dark;
+}
+:root[data-theme="iron"]{
+  --bg:#0a0304; --panel:#1c0809; --surface:#130405; --cy:#ffbf3f; --cy2:#ff4b3e; --cy-dim:#a8642a;
+  --txt:#ffeadb; --mute:#c0907c; --hi:#fff5ea; --amb:#ffd76a; --red:#ff4d4d; --grn:#9dff8a;
+}
+:root[data-theme="matrix"]{
+  --bg:#010603; --panel:#04150b; --surface:#010d05; --cy:#3dff74; --cy2:#b4ff4d; --cy-dim:#1d8a3f;
+  --txt:#cfffdc; --mute:#62a374; --hi:#edfff2; --amb:#e8ff5a; --red:#ff5d6c; --grn:#3dff74;
+}
+:root[data-theme="dark"]{
+  --bg:#0b0d11; --panel:#161a20; --surface:#0f1216; --cy:#8ab4f8; --cy2:#b7c9e8; --cy-dim:#4f6b94;
+  --txt:#e3e7ee; --mute:#8b94a3; --hi:#f4f6fa; --amb:#f0b35a; --red:#ef6b73; --grn:#7fd99a;
+  --drop:rgba(0,0,0,.6); --shade:#000; --spec:.4; --glowc:color-mix(in srgb,var(--cy) 22%,transparent);
+  --grid:color-mix(in srgb,var(--cy) 9%,transparent); color-scheme:dark;
+}
+:root[data-theme="tactical"]{   /* night-vision red: every colour on the page is a shade of red */
+  --bg:#060000; --panel:#170303; --surface:#0d0101; --cy:#ff3b30; --cy2:#ff7a6e; --cy-dim:#8a1d18;
+  --txt:#ffc9c4; --mute:#a65a54; --hi:#ffe3df; --amb:#ffb0a0; --red:#ff1f1f; --grn:#ff8a80;
+  --drop:rgba(0,0,0,.78); --shade:#000; --spec:.3; --glowc:color-mix(in srgb,var(--cy) 42%,transparent);
+  --grid:color-mix(in srgb,var(--cy) 16%,transparent); color-scheme:dark;
+}
+:root[data-theme="tactical"] body::after{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),
+    radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(0,0,0,.45) 100%)}
+:root[data-theme="light"]{
+  --bg:#e4ebf0; --panel:#ffffff; --surface:#f5f9fb; --cy:#0b7f98; --cy2:#3a5fd0; --cy-dim:#6fa9b7;
+  --txt:#13262e; --mute:#566b74; --hi:#0b1a20; --amb:#a86200; --red:#c4253a; --grn:#178a40;
+  --drop:rgba(25,55,75,.2); --shade:#2a4a5a; --spec:.75; --glowc:color-mix(in srgb,var(--cy) 18%,transparent);
+  color-scheme:light;
+}
+:root{
+  --line:color-mix(in srgb,var(--cy) 20%,transparent); --line2:color-mix(in srgb,var(--cy) 42%,transparent);
+  --grid:color-mix(in srgb,var(--cy) 22%,transparent);
+  --hud:"Orbitron",ui-monospace,Menlo,monospace; --body:"Rajdhani",system-ui,sans-serif;
+}

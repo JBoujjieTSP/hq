@@ -30,7 +30,6 @@ import jarvis as J  # noqa: E402  (manager agents: Jarvis + one PM per project)
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 SHARED = DATA / "shared"
-CHAT = DATA / "chat"
 REG = ROOT / "projects.json"
 AUTH = DATA / "auth.json"
 HOME = Path.home()
@@ -650,60 +649,6 @@ BUSY: set[str] = set()
 BUSY_LOCK = threading.Lock()
 
 
-def chat_state(name: str) -> dict:
-    st = _read_json(CHAT / f"{name}.json", {"sid": None, "msgs": []})
-    st["busy"] = name in BUSY
-    return st
-
-
-CHAT_FULL = ["--permission-mode", "acceptEdits", "--allowedTools", "Bash", "Read", "Edit", "Write", "Glob", "Grep",
-             "WebFetch", "WebSearch", "--disallowedTools", "Bash(sudo *)", "Bash(rm -rf /*)", "Bash(rm -rf ~*)",
-             "Bash(git push --force*)", "Bash(git push -f*)"]
-
-
-def chat_send(p: dict, text: str, who: str | None = None) -> str:
-    name = p["name"]
-    with BUSY_LOCK:
-        if name in BUSY: return "still answering the last message"
-        BUSY.add(name)
-    f = CHAT / f"{name}.json"
-    st = _read_json(f, {"sid": None, "msgs": []})
-    st["msgs"].append({"role": "you", "text": text, "at": datetime.now().strftime("%H:%M"), **({"who": who} if who else {})})
-    _write_json(f, st)
-
-    def run():
-        try:
-            claude = shutil.which("claude", path=EXTRA_PATH) or "claude"
-            cmd = [claude, "-p", text, "--output-format", "json", *(CHAT_FULL if p.get("chat") == "full" else [])]
-            if st.get("sid"): cmd += ["--resume", st["sid"]]
-            r = subprocess.run(cmd, cwd=p["dir"], capture_output=True, text=True, timeout=900, env=_env())
-            try:
-                j = json.loads(r.stdout); reply = j.get("result") or "(no text reply)"; sid = j.get("session_id")
-            except ValueError:
-                reply = _clip(r.stdout or r.stderr or "no output", 2000); sid = None
-        except subprocess.TimeoutExpired:
-            reply, sid = "Timed out after 15 minutes.", None
-        except OSError as e:
-            reply, sid = f"Couldn't start claude: {e}", None
-        st2 = _read_json(f, {"sid": None, "msgs": []})
-        if sid: st2["sid"] = sid
-        st2["msgs"].append({"role": "claude", "text": reply, "at": datetime.now().strftime("%H:%M")})
-        st2["msgs"] = st2["msgs"][-60:]
-        _write_json(f, st2)
-        with BUSY_LOCK: BUSY.discard(name)
-
-    threading.Thread(target=run, daemon=True).start()
-    return "sent"
-
-
-# ─── post queue: hub queues approved items, a headless Claude posts one per run ──
-PQ_TOOLS = ["mcp__claude-in-chrome", "Read", "Glob", "Grep", "Bash(uv run * check *)", "Bash(hq postq list*)",
-            "Bash(hq postq set *)", "Bash(hq postq posted *)", "Bash(hq postq studio *)", "Bash(ls *)", "Bash(ffprobe *)"]
-PQ_NEVER = ["Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch", "Bash(rm *)", "Bash(git *)", "Bash(curl *)",
-            "Bash(hq postq run*)", "Bash(hq postq add*)", "Bash(hq postq submitted*)", "Bash(hq start*)", "Bash(hq stop*)", "Bash(hq run*)"]
-CONTENT_FAILS_OK = ("min since our last", "quota has room")  # timing checks: the worker waits, they don't block queueing
-
-
 def _pq_file(p): return p["dir"] / "data" / "post_queue.json"
 def pq_load(p) -> list[dict]:
     f = _pq_file(p)
@@ -1121,17 +1066,22 @@ class Hub(http.server.BaseHTTPRequestHandler):
             secure = "" if (self.headers.get("Host") or "").startswith(("127.0.0.1", "localhost")) else "; Secure"
             return self._send(303, "", "text/plain", {"Location": "/", "Set-Cookie":
                               f"hq={tok}; HttpOnly; SameSite=Lax; Path=/; Max-Age={365 * 86400}{secure}"})
+        if u.path == "/theme.css": return self._send(200, (ROOT / "theme.css").read_bytes(), "text/css")
         if not _token_ok(self._tok()):
-            return self._send(200 if u.path == "/" else 401, LOGIN_HTML % "" if u.path == "/" else {"error": "login"},
-                              "text/html" if u.path == "/" else "application/json")
+            page = u.path in ("/", "/desk")
+            return self._send(200 if page else 401, LOGIN_HTML % "" if page else {"error": "login"},
+                              "text/html" if page else "application/json")
         if u.path == "/":
             return self._send(200, (ROOT / "hub.html").read_bytes(), "text/html")
+        if u.path in ("/desk", "/api/desk") and _guest(self._tok()):   # the desk is the owner's: guests get the hub
+            return self._send(303, "", "text/plain", {"Location": "/"}) if u.path == "/desk" else self._send(403, {"error": "owner only"})
+        if u.path == "/desk":
+            return self._send(200, (ROOT / "desk.html").read_bytes(), "text/html")
+        if u.path == "/api/desk":
+            return self._send(200, J.desk())
         if u.path == "/api/state":
             g = _guest(self._tok())
             return self._send(200, {**state(), "viewer": g["who"] if g else None, "home": g.get("project") if g else None})
-        if u.path == "/api/chat":
-            name = parse_qs(u.query).get("project", [""])[0]
-            return self._send(200, chat_state(name) if any(p["name"] == name for p in load_projects()) else {})
         self._send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -1171,6 +1121,10 @@ class Hub(http.server.BaseHTTPRequestHandler):
             if op == "delegate": return self._send(200, {"msg": J.delegate(str(j.get("goal", ""))[:600])})
             if op == "watch": return self._send(200, {"msg": f"{len(J.watch())} active alerts"})
             return self._send(400, {"error": "bad op"})
+        if u.path == "/api/desk":
+            if _guest(self._tok()): return self._send(403, {"error": "owner only"})
+            _CACHE["t"] = 0
+            return self._send(200, J.desk_op(j))
         try:
             p = next(p for p in load_projects() if p["name"] == j.get("project"))
         except StopIteration:
@@ -1187,10 +1141,6 @@ class Hub(http.server.BaseHTTPRequestHandler):
         if u.path == "/api/action":
             _CACHE["t"] = 0
             return self._send(200, {"msg": do_action(p, str(j.get("action")), str(j.get("op")))})
-        if u.path == "/api/chat":
-            text = str(j.get("text", "")).strip()[:4000]
-            g = _guest(self._tok())
-            return self._send(200, {"msg": chat_send(p, text, g["who"] if g else None) if text else "empty"})
         if u.path == "/api/postq":
             op, clip = str(j.get("op")), str(j.get("clip", ""))
             _CACHE["t"] = 0
