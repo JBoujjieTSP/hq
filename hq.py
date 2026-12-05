@@ -584,10 +584,19 @@ def hook(event: str):
         others.reverse()
         seen[sid] = len(entries)
         _write_json(seen_f, seen)
-        if others:
+        agent = ""
+        try:
+            ts = [t for t in J.tasks(p["name"]) if t["status"] in ("proposed", "approved", "doing", "blocked")]
+            agent = (f"\n[hq agent folder] This project's PM agent lives in {J.adir(p['name'])}/ (README.md explains it). "
+                     f"ROLE.md = the user's standing orders; notes.md = PM memory; outbox/ = latest results. To hand the PM a job "
+                     f"that runs in the background, use `hq inbox {p['name']} \"...\"`. Open tasks: "
+                     + ("; ".join(f"#{t['id']} [{t['status']}] {t['title'][:80]}" for t in ts[-8:]) or "none"))
+        except Exception:
+            pass
+        if others or agent:
             ctx = (f"[hq shared log: project '{p['title']}'] Recent work by other Claude sessions on this project "
                    f"(terminal, phone, hub). Build on it; don't redo it.\n" + "\n".join(fmt_entry(e) for e in others)
-                   + f"\nOlder history: {SHARED / (p['name'] + '.jsonl')} (one JSON entry per line) — read it only if needed.")
+                   + f"\nOlder history: {SHARED / (p['name'] + '.jsonl')} (one JSON entry per line) — read it only if needed." + agent)
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": ctx}}))
     elif event == "prompt":
         start = seen.get(sid, len(entries))
@@ -948,7 +957,7 @@ def state() -> dict:
                         "shared": shared_entries(p["name"], 12)[::-1]})
         rn = J.runs()
         for o in out:
-            o["pm"] = {"name": pm_name(o), "report": J.report(o["name"]), "tasks": J.tasks(o["name"])[-15:],
+            o["pm"] = {"name": pm_name(o), "report": J.report(o["name"]), "tasks": J.tasks(o["name"])[-15:], "inbox": len(J.inbox_pending(o["name"])),
                        "running": (rn.get(o["name"]) or {}).get("label")}
         v = {"now": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "vitals": vitals(), "projects": out, "jarvis": J.summary(),
              "sessions": ss[:30], "helpers": helpers(), "allowances": allow}
@@ -1299,7 +1308,7 @@ def _wait_runs():
 def main():
     J.bind(sys.modules[__name__])
     argv = sys.argv[1:]
-    cmds = {"status", "projects", "add", "actions", "start", "stop", "run", "log", "serve", "passcode", "hook", "use", "statusline", "postq", "allowances", "stage", "jarvis", "pm", "tasks", "approve", "guest", "-h", "--help"}
+    cmds = {"status", "projects", "add", "actions", "start", "stop", "run", "log", "serve", "passcode", "hook", "use", "statusline", "postq", "allowances", "stage", "jarvis", "pm", "tasks", "approve", "inbox", "outbox", "guest", "-h", "--help"}
     if argv and argv[0] not in cmds:  # `hq my-app …` → open Claude there
         p = get_project(argv[0])
         os.chdir(p["dir"])
@@ -1311,6 +1320,8 @@ def main():
     a = sub.add_parser("jarvis"); a.add_argument("op", nargs="?", default="status", choices=["status", "brief", "watch", "delegate"]); a.add_argument("goal", nargs="*")
     a = sub.add_parser("pm"); a.add_argument("project"); a.add_argument("goal", nargs="*")
     a = sub.add_parser("tasks"); a.add_argument("project")
+    a = sub.add_parser("inbox"); a.add_argument("project"); a.add_argument("text", nargs="*")
+    a = sub.add_parser("outbox"); a.add_argument("project"); a.add_argument("n", nargs="?", type=int, default=1)
     a = sub.add_parser("approve"); a.add_argument("project"); a.add_argument("task", type=int)
     a = sub.add_parser("guest"); a.add_argument("op", choices=["add", "set", "rm", "list"]); a.add_argument("who", nargs="?"); a.add_argument("project", nargs="?")
     a = sub.add_parser("stage"); a.add_argument("project"); a.add_argument("stage", nargs="?", choices=STAGES)
@@ -1344,6 +1355,14 @@ def main():
             b = J.summary()["brief"]; print(f"last check-in: {b.get('at', 'never')}  {b.get('headline', '')}")
             for a in J.summary()["alerts"]: print(f"  ! [{a['project']}] {a['text']}")
     elif o.cmd == "pm": print(J.pm_run(get_project(o.project)["name"], " ".join(o.goal))); _wait_runs()
+    elif o.cmd == "inbox":   # drop a request for the project's PM; the hub picks it up within a minute
+        n = get_project(o.project)["name"]
+        if o.text: print(J.inbox_add(n, " ".join(o.text)))
+        else:
+            w = J.inbox_pending(n); print(f"{len(w)} waiting in {J.adir(n) / 'inbox'}"); [print("  " + f.name) for f in w]
+    elif o.cmd == "outbox":
+        fs = sorted((J.adir(get_project(o.project)["name"]) / "outbox").glob("*.md"))[-o.n:]
+        print("\n\n".join(f.read_text() for f in fs) or "nothing yet")
     elif o.cmd == "tasks":
         for t in J.tasks(get_project(o.project)["name"]): print(f"#{t['id']:<3} {t['status']:<9} {t['title']}")
     elif o.cmd == "approve":

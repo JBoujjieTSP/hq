@@ -6,6 +6,9 @@ A local, Jarvis-style hub for all your projects, built for macOS and [Claude Cod
   built-out it is (`idea → building → beta → live`). Hover a sphere to see the Claude sessions working on it.
 - **Jarvis + project managers:** a free rule-based watcher, a daily check-in, and a manager agent per project.
   Managers propose tasks; nothing changes until you approve it on the hub.
+- **Agent folders:** each manager lives in `<project>/agent/` (ROLE.md for your standing orders, notes, tasks,
+  inbox/, outbox/). Drop a request in the inbox (or `hq inbox <project> "..."`) and the hub runs the manager in the
+  background within a minute, no Claude window needed. New failed jobs or blocked tasks go to the inbox on their own.
 - **Voice:** push to talk (hold Space or the mic button). Whisper runs on your Mac; replies use Kokoro, an open-source
   neural voice that also runs on your Mac.
 - **Controls:** start and stop each project's jobs and servers, chat with Claude in a project's folder, and a shared
@@ -133,6 +136,8 @@ hq stage <project> [idea|building|beta|live]
 hq log <project> [note] shared work log
 hq jarvis [status|watch|brief|delegate <goal>]
 hq pm <project> [goal]  ask that project's manager
+hq inbox <project> "..."  queue a request for the manager (runs in the background)
+hq outbox <project> [n]  show the manager's latest results
 hq tasks <project> · hq approve <project> <id>
 hq use <id> [n]         count usage against an allowance
 hq guest add|set|rm|list <who> [project]  personal link that opens on someone's project

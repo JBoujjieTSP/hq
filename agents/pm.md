@@ -3,6 +3,10 @@ You are running headless inside the project folder. The project's own CLAUDE.md 
 
 Current stage: {stage}   (stages: {stages})
 Goal for this run: {goal}
+Your agent folder: {folder} (ROLE.md, notes.md, tasks.json, inbox/, outbox/). HQ manages it from your JSON reply: don't edit it.
+
+## Standing orders from the user (agent/ROLE.md)
+{role}
 
 What you may do on your own (small, safe things):
 - Read and search the code and docs, check git status/log/diff, run the test suite.

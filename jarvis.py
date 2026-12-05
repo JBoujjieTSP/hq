@@ -22,7 +22,7 @@ from datetime import datetime
 H = None          # the running hq module (bound by hq.serve / hq.main)
 STAGES = ["idea", "building", "beta", "live"]
 LOCK = threading.Lock()
-DEFAULTS = {"daily_at": "08:30", "catchup_hours": 3, "max_5h": 70, "max_week": 80, "manual_max_5h": 90, "auto_pm_max": 2, "max_parallel": 2}
+DEFAULTS = {"daily_at": "08:30", "catchup_hours": 3, "max_5h": 70, "max_week": 80, "manual_max_5h": 90, "auto_pm_max": 2, "max_parallel": 2, "auto_inbox_per_day": 3}
 PM_TOOLS = ["Read", "Grep", "Glob", "Bash(git status*)", "Bash(git log*)", "Bash(git diff*)", "Bash(git show*)",
             "Bash(ls *)", "Bash(wc *)", "Bash(hq log *)", "Bash(hq stage *)", "Bash(hq actions *)",
             "Bash(uv run pytest*)", "Bash(uv run python -m pytest*)", "Bash(pytest*)", "Bash(npm test*)"]
@@ -33,7 +33,9 @@ NEVER = ["Bash(git push*)", "Bash(git reset*)", "Bash(git checkout*)", "Bash(rm 
          "Bash(*outreach*)", "Bash(*send*)", "Bash(hq postq*)", "Bash(hq run*)", "Bash(hq start*)",
          "Bash(hq stop*)", "WebFetch", "mcp__claude-in-chrome",
          # no agents inside agents: a PM or worker can't spawn sub-agents or write agent/settings files into a project
-         "Agent", "Task", "Edit(.claude/**)", "Write(.claude/**)", "MultiEdit(.claude/**)"]
+         "Agent", "Task", "Edit(.claude/**)", "Write(.claude/**)", "MultiEdit(.claude/**)",
+         # the agent folder (backlog, notes, inbox) is managed by HQ, not edited by the agents themselves
+         "Edit(agent/**)", "Write(agent/**)", "MultiEdit(agent/**)"]
 
 
 def bind(mod):
@@ -46,6 +48,100 @@ def bind(mod):
 def now(): return datetime.now().strftime("%Y-%m-%d %H:%M")
 def cfg(): return {**DEFAULTS, **H._read_json(JD / "config.json", {})}
 def _reg(name): return next((p for p in H.load_projects() if p["name"] == name), None)
+
+
+# ─── agent folders: each project's PM lives in <project>/agent/ ────
+# The folder is the agent: its standing orders, memory, backlog, inbox and outbox are plain files that the
+# always-on hub, headless runs, open Claude sessions and ordinary scripts all read and write. Nothing needs a
+# Claude window open: the hub (launchd) checks every inbox each minute and hands new requests to the PM.
+README = """# Agent folder: {title}
+
+This folder is the project manager (PM) agent for this project. HQ's hub runs it in the background,
+so it works without a Claude window open (the Mac has to be awake).
+
+| File | What it is | Who writes it |
+|---|---|---|
+| ROLE.md | Standing orders for this project's PM: priorities, rules, what to watch. | You |
+| notes.md | The PM's working memory between runs. | The PM |
+| tasks.json | The backlog. Tasks are approved on the HQ hub or with `hq approve`. | The PM and workers |
+| report.json | The latest PM report. | The PM |
+| inbox/ | Drop a .md or .txt file here (or run `hq inbox {name} "..."`) and the PM picks it up within a minute. | You, scripts, any Claude session |
+| inbox/done/ | Requests already handed to the PM. | HQ |
+| outbox/ | One readable file per PM review or worker task. | The PM and workers |
+
+Scripts do the repetitive work for free (launchd jobs). Claude runs only when a request needs judgement,
+and only while Claude usage is under HQ's limits. Workers can't edit this folder.
+"""
+ROLE = """# Standing orders for the {title} PM
+
+Write what this project's manager should always keep in mind: goals, priorities, things to watch, things never to do.
+The PM reads this file at the start of every run. Leave it empty to let the PM decide.
+"""
+
+
+def adir(name, make=True):
+    """The project's agent folder, created and migrated from data/pm on first use."""
+    reg = _reg(name)
+    if not reg: return None
+    d = reg["dir"] / "agent"
+    if not make or (d / "inbox" / "done").is_dir() and (d / "outbox").is_dir():
+        return d
+    (d / "inbox" / "done").mkdir(parents=True, exist_ok=True); (d / "outbox").mkdir(exist_ok=True)
+    for old, new in ((f"{name}.tasks.json", "tasks.json"), (f"{name}.report.json", "report.json"), (f"{name}.md", "notes.md")):
+        if (PMD / old).exists() and not (d / new).exists():
+            shutil.move(str(PMD / old), d / new)
+    t = reg.get("title", name)
+    if not (d / "README.md").exists(): (d / "README.md").write_text(README.format(title=t, name=name))
+    if not (d / "ROLE.md").exists(): (d / "ROLE.md").write_text(ROLE.format(title=t))
+    gi = reg["dir"] / ".gitignore"   # agent state is local: keep it out of the project's git history
+    if (reg["dir"] / ".git").exists() and "agent/" not in (gi.read_text().split() if gi.exists() else []):
+        with gi.open("a") as f: f.write(("" if not gi.exists() or gi.read_text().endswith("\n") else "\n") + "agent/\n")
+    return d
+
+
+def _role(name):
+    d = adir(name); f = d / "ROLE.md" if d else None
+    txt = f.read_text().strip() if f and f.exists() else ""
+    return "" if not txt or txt == ROLE.format(title=_reg(name).get("title", name)).strip() else txt[:3000]
+
+
+def _notes(name):
+    d = adir(name)
+    return (d / "notes.md").read_text() if d and (d / "notes.md").exists() else ""
+
+
+def _outbox(name, kind, title, body):
+    d = adir(name)
+    if not d: return
+    f = d / "outbox" / f"{datetime.now():%Y-%m-%d_%H%M%S}-{kind}.md"
+    f.write_text(f"# {title}\n\n_{now()}_\n\n{body.strip()}\n")
+    for old in sorted(d.joinpath("outbox").glob("*.md"))[:-200]: old.unlink()   # keep the latest 200
+
+
+def inbox_add(name, text, who="cli"):
+    d = adir(name)
+    if not d: return "no such project"
+    f = d / "inbox" / f"{datetime.now():%Y-%m-%d_%H%M%S}-{who}.md"
+    f.write_text(text.strip() + "\n")
+    return f"queued for the {_reg(name).get('title', name)} manager ({f.name})"
+
+
+def inbox_pending(name):
+    d = adir(name, make=False)
+    if not d or not (d / "inbox").is_dir(): return []
+    return sorted(f for f in (d / "inbox").iterdir() if f.is_file() and f.suffix in (".md", ".txt") and not f.name.startswith("."))
+
+
+def inbox_tick():
+    """Hand the oldest new inbox request of each project to its PM. Free when the inbox is empty."""
+    for p in H.load_projects():
+        n = p["name"]; waiting = inbox_pending(n)
+        if not waiting or n in runs(): continue
+        if not budget_ok()[0]: return       # stays in the inbox; watch() raises an alert if it waits long
+        f = waiting[0]; text = f.read_text().strip()[:2000]
+        f.rename(f.parent / "done" / f.name)
+        if text: pm_run(n, text, "inbox")
+        return                              # one new run per minute, so max_parallel is respected
 
 
 # ─── budget ───────────────────────────────────────────────────────
@@ -135,6 +231,9 @@ def watch():
         for t in tasks(p["name"]):
             if t["status"] == "blocked":
                 found[f"task:{p['name']}:{t['id']}"] = (p["name"], f"Task blocked: {t['title']}")
+        w = inbox_pending(p["name"])
+        if w and time.time() - w[0].stat().st_mtime > 1800:
+            found[f"inbox:{p['name']}"] = (p["name"], f"{len(w)} request(s) waiting in the agent inbox (Claude usage limit or a busy agent)")
     for h in st.get("helpers", []):
         if h.get("fail"):
             found[f"helper:{h['name']}"] = ("hq", f"Helper AI {h['name']} failing: {h['fail']}")
@@ -143,7 +242,24 @@ def watch():
     for k, (proj, text) in found.items():
         out[k] = {"project": proj, "text": text, "first": old.get(k, {}).get("first") or now(), "last": now()}
     H._write_json(JD / "alerts.json", out)
+    for k in set(out) - set(old):        # a problem that just appeared: the project's PM looks into it
+        if k.split(":")[0] in AUTO_INBOX:
+            auto_inbox(out[k]["project"], out[k]["text"])
     return out
+
+
+AUTO_INBOX = {"job", "pq", "task"}   # failed jobs, posts that failed or need you, blocked tasks
+
+
+def auto_inbox(name, problem):
+    """Put a newly found problem in the PM's inbox, at most cfg()['auto_inbox_per_day'] a day per project."""
+    if not _reg(name): return
+    f = JD / "auto_inbox.json"; c = H._read_json(f, {}); day = datetime.now().strftime("%Y-%m-%d")
+    n = c.get(name, {}).get(day, 0)
+    if n >= cfg()["auto_inbox_per_day"]: return
+    c[name] = {day: n + 1}; H._write_json(f, c)
+    inbox_add(name, f"HQ found a new problem: {problem}\n\nFind the likely cause from the logs and files (read-only). "
+                    f"If it needs a fix, propose one small task for it. Keep the review short.", who="auto")
 
 
 def gather(name):
@@ -187,9 +303,11 @@ def digest(name):
 
 
 # ─── tasks (per-project backlog) ──────────────────────────────────
-def tasks(name): return H._read_json(PMD / f"{name}.tasks.json", [])
-def _save_tasks(name, ts): H._write_json(PMD / f"{name}.tasks.json", ts[-60:])
-def report(name): return H._read_json(PMD / f"{name}.report.json", {})
+def tasks(name):
+    d = adir(name); return H._read_json(d / "tasks.json", []) if d else []
+def _save_tasks(name, ts): H._write_json(adir(name) / "tasks.json", ts[-60:])
+def report(name):
+    d = adir(name); return H._read_json(d / "report.json", {}) if d else {}
 
 
 def set_task(name, tid, status, note=""):
@@ -213,9 +331,10 @@ def pm_run(name, goal="", why="manual"):
 
     def job():
         open_t = [t for t in tasks(name) if t["status"] not in ("done", "rejected")]
-        notes = (PMD / f"{name}.md").read_text() if (PMD / f"{name}.md").exists() else "(none yet)"
+        notes = _notes(name) or "(none yet)"
         prompt = (AG / "pm.md").read_text().format(
-            title=title, name=name, stage=reg.get("stage", "idea"), stages=" → ".join(STAGES),
+            title=title, name=name, stage=reg.get("stage", "idea"), stages=" → ".join(STAGES), folder=adir(name),
+            role=_role(name) or "(none: use your judgement)",
             goal=goal or "(no specific goal: review the project and decide the most useful next steps)",
             digest=digest(name), notes=notes[-4000:],
             backlog="\n".join(f"- [{t['status']}] #{t['id']} {t['title']}" for t in open_t) or "(empty)")
@@ -227,12 +346,20 @@ def pm_run(name, goal="", why="manual"):
             ts.append({"id": nid, "title": str(t["title"])[:200], "why": str(t.get("why", ""))[:400],
                        "size": t.get("size", "small"), "status": "proposed", "created": now(), "goal": goal[:200]}); nid += 1
         _save_tasks(name, ts)
-        if j.get("notes"): (PMD / f"{name}.md").write_text(str(j["notes"])[:6000])
+        if j.get("notes"): (adir(name) / "notes.md").write_text(str(j["notes"])[:6000])
         if j.get("stage") in STAGES and j["stage"] != reg.get("stage"):
             set_stage(name, j["stage"], f"manager: {j.get('stage_reason', '')}")
-        H._write_json(PMD / f"{name}.report.json", {"at": now(), "goal": goal, "summary": j.get("summary", ""),
+        H._write_json(adir(name) / "report.json", {"at": now(), "goal": goal, "summary": j.get("summary", ""),
                                                     "did": j.get("did", []), "blocked": j.get("blocked", []),
                                                     "ask_user": j.get("ask_user", ""), "why": why})
+        L = [str(j.get("summary", "")), ""]
+        if goal: L[:0] = [f"**Request:** {goal}", ""]
+        for head, items in (("Did", j.get("did")), ("Proposed tasks (approve on the hub or with `hq approve`)",
+                            [f"{t.get('title')} — {t.get('why', '')}" for t in (j.get("tasks") or []) if t.get("title")]),
+                            ("Blocked", j.get("blocked"))):
+            if items: L += [f"## {head}", *[f"- {x}" for x in items], ""]
+        if j.get("ask_user"): L += ["## Question for you", str(j["ask_user"])]
+        _outbox(name, "pm", f"{title} manager review" + (f" ({why})" if why != "manual" else ""), "\n".join(L))
         H.shared_append(name, {"at": now()[5:], "sid": "pm", "where": "manager",
                                "ask": f"Manager review{': ' + goal[:120] if goal else ''}",
                                "did": str(j.get("summary", ""))[:300]})
@@ -250,10 +377,13 @@ def work(name, tid):
     def job():
         set_task(name, tid, "doing")
         prompt = (AG / "worker.md").read_text().format(title=title, task=t["title"], why=t.get("why", ""),
-                                                        notes=((PMD / f"{name}.md").read_text()[-3000:] if (PMD / f"{name}.md").exists() else ""))
+                                                        notes=_notes(name)[-3000:], role=_role(name) or "(none)")
         out = _claude(prompt, reg["dir"], WORK_TOOLS, mode="acceptEdits", timeout=1800)
         j = _json_out(out) or {"done": False, "summary": out[:600] or "no output"}
         set_task(name, tid, "done" if j.get("done") else "blocked", str(j.get("summary", ""))[:600])
+        _outbox(name, f"task{tid}", f"Task #{tid}: {t['title']} — {'done' if j.get('done') else 'blocked'}",
+                str(j.get("summary", "")) + ("\n\n**Files changed:** " + ", ".join(j["files_changed"]) if j.get("files_changed") else "")
+                + ("\n\n**Follow-ups:**\n" + "\n".join(f"- {x}" for x in j["follow_ups"]) if j.get("follow_ups") else ""))
         H.shared_append(name, {"at": now()[5:], "sid": "worker", "where": "worker", "ask": f"Task #{tid}: {t['title'][:120]}",
                                "did": str(j.get("summary", ""))[:300] + (f" · files: {', '.join(j.get('files_changed', [])[:6])}" if j.get("files_changed") else "")})
     return _start(name, "worker", f"{title} worker (#{tid})", job)
@@ -346,6 +476,7 @@ def scheduler():
             t = time.time()
             if t - last_watch > 300:
                 watch(); last_watch = t
+            inbox_tick()
             c, d = cfg(), datetime.now()
             hh, mm = map(int, c["daily_at"].split(":"))
             done = H._read_json(JD / "daily.json", {}).get("date")

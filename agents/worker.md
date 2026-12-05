@@ -8,6 +8,9 @@ Run the project's tests if it has them. You may edit files in this project.
 Never: push or commit, post to any platform, send email or messages, delete files, start/stop services or jobs, spend money,
 or touch anything outside this project folder. If the task needs any of those, stop and explain in the summary.
 
+Standing orders from the user (agent/ROLE.md):
+{role}
+
 Project manager notes (context):
 {notes}
 
