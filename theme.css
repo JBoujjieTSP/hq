@@ -1,5 +1,5 @@
 /* HQ themes: every colour on the hub and the desk comes from these tokens */
-:root,:root[data-theme="jarvis"]{
+:root,:root[data-theme="orrery"]{   /* the default (was "Jarvis") */
   --bg:#02070d; --panel:#061724; --surface:#02101a; --cy:#3ff2ff; --cy2:#8be9ff; --cy-dim:#1d8fa0;
   --txt:#cdfaff; --mute:#6aa7b3; --hi:#e8fdff; --amb:#ffb547; --red:#ff5468; --grn:#7cff9e;
   --drop:rgba(0,0,0,.7); --shade:#000; --spec:.55; --glowc:color-mix(in srgb,var(--cy) 55%,transparent);
@@ -33,6 +33,12 @@
   --txt:#13262e; --mute:#566b74; --hi:#0b1a20; --amb:#a86200; --red:#c4253a; --grn:#178a40;
   --drop:rgba(25,55,75,.2); --shade:#2a4a5a; --spec:.75; --glowc:color-mix(in srgb,var(--cy) 18%,transparent);
   color-scheme:light;
+}
+:root[data-theme="whimsical"]{   /* secret theme: storybook twilight. Hold Shift while opening the theme menu */
+  --bg:#150f2e; --panel:#231a48; --surface:#1b1439; --cy:#b9a6ff; --cy2:#ffd27a; --cy-dim:#7a68c9;
+  --txt:#f4eeff; --mute:#ab9fcd; --hi:#fff8e6; --amb:#ffc46b; --red:#ff8193; --grn:#8ff0c6;
+  --drop:rgba(8,4,24,.6); --shade:#0a0620; --spec:.6; --glowc:color-mix(in srgb,var(--cy2) 40%,transparent);
+  --hud:"Chalkboard SE","Marker Felt","Comic Sans MS",cursive; color-scheme:dark;
 }
 :root{
   --line:color-mix(in srgb,var(--cy) 20%,transparent); --line2:color-mix(in srgb,var(--cy) 42%,transparent);

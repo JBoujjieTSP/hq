@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>H.Q.</title>
-<script>try{document.documentElement.dataset.theme=localStorage.getItem("hq.theme")||"jarvis"}catch(e){document.documentElement.dataset.theme="jarvis"}</script>
+<script>try{document.documentElement.dataset.theme=(localStorage.getItem("hq.theme")||"orrery").replace(/^jarvis$/,"orrery")}catch(e){document.documentElement.dataset.theme="orrery"}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/theme.css">
@@ -137,6 +137,11 @@ svg text{font-family:var(--hud)}
 .pring circle{fill:none;stroke:var(--cy)}
 .breathe{animation:breathe 4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 #rain{position:fixed;inset:0;width:100vw;height:100vh;z-index:-2;pointer-events:none;opacity:.42}
+:root:not([data-theme="whimsical"]) .wbanner{display:none}
+.wbanner{position:relative;z-index:3;display:flex;justify-content:center;margin:2px auto 6px;pointer-events:none;animation:wsway 6s ease-in-out infinite}
+.wbanner span{font:700 15px var(--hud);letter-spacing:.12em;color:#2a1d4f;padding:7px 34px;background:linear-gradient(180deg,#ffe3a3,#ffc86b);
+  clip-path:polygon(0 0,100% 0,calc(100% - 14px) 50%,100% 100%,0 100%,14px 50%);filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
+@keyframes wsway{50%{transform:rotate(-1.2deg) translateY(2px)}}
 :root[data-theme="light"] #rain{opacity:.5;filter:brightness(.55) saturate(1.3)}
 :root[data-theme="light"] .spoke{stroke-opacity:.14}
 :root[data-theme="light"] .porbit{stroke-opacity:.45}
@@ -213,7 +218,7 @@ body.rain .panel{-webkit-backdrop-filter:none;backdrop-filter:none}
 .vsel select{width:auto;font:500 10px var(--hud);letter-spacing:.1em;text-transform:uppercase;color:var(--txt);background:var(--surface);
   border:0;border-radius:12px;padding:4px 6px;box-shadow:none;cursor:pointer}
 .vsel.bgsel{padding-left:10px}
-.tools{gap:8px 10px;flex-wrap:nowrap}.tools .vsel{gap:3px;flex:none}.tools .vsel select{max-width:104px;text-overflow:ellipsis}
+.tools{gap:8px 10px;flex-wrap:nowrap}.tools .vsel{gap:3px;flex:none}.tools .vsel select{max-width:104px;text-overflow:ellipsis}.tools #themesel{max-width:none}
 .tools .chips{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tools .chips::-webkit-scrollbar{display:none}   /* one row: chips scroll sideways if space runs out */
 @media (max-width:700px){.tools{flex-wrap:wrap}.tools .chips{flex-wrap:wrap}}
 body.bgoff::before{animation:none}
@@ -250,8 +255,7 @@ body.eco .panel,body.eco .pcard,body.eco .vcap,body.eco .vsel{-webkit-backdrop-f
 body.eco .panel{background:color-mix(in srgb,var(--panel) 95%,var(--bg))}
 body.eco .stack>.panel:hover{transform:none}
 body.idle *,body.idle::before{animation-play-state:paused!important}
-.chip.fx{cursor:pointer;user-select:none;-webkit-user-select:none}
-.chip.fx.eco{border-color:color-mix(in srgb,var(--cy) 60%,transparent);color:var(--cy)}
+#fxwrap.eco{border-color:color-mix(in srgb,var(--amb) 70%,transparent)}#fxwrap.eco svg{stroke:var(--amb)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -264,6 +268,7 @@ body.idle *,body.idle::before{animation-play-state:paused!important}
   </div>
   <div class="hrow tools">
   <div class="chips" id="vitals"></div>
+  <div class="vsel" id="fxwrap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><select id="fxsel" aria-label="Visual effects"><option value="auto">Auto</option><option value="full">Full</option><option value="eco">Eco</option></select></div>
   <div class="vsel" title="Theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg><select id="themesel" aria-label="Theme"></select></div>
   <div class="vsel bgsel" title="Background animation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 4 3-3 6 5"/><circle cx="8" cy="7" r="1.6"/><path d="M3 4h18v16H3z"/></svg><select id="bgsel" aria-label="Background animation"></select></div>
   <div class="vsel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><select id="voicesel" aria-label="HQ voice"></select><button id="vtest" title="Test this voice" aria-label="Test voice">▶</button></div>
@@ -283,6 +288,7 @@ body.idle *,body.idle::before{animation-play-state:paused!important}
     <h2 class="maptitle">Projects <small id="projcount"></small></h2>
     <div class="stage" id="stage">
       <canvas id="wisps" aria-hidden="true"></canvas>
+      <div class="wbanner" aria-hidden="true"><span>✦ Made with wonder by Orrery &amp; JB ✦</span></div>
       <svg class="radar" id="radar" viewBox="0 0 600 600" role="img" aria-label="Projects map"></svg>
       <div class="pcard" id="pcard" aria-live="polite"></div>
     </div>
@@ -338,14 +344,22 @@ const PHONE = matchMedia("(max-width:700px)");
   }); })();
 
 /* ── themes ── */
-const THEMES = [["jarvis","Jarvis","#3ff2ff"],["iron","Iron","#ffbf3f"],["matrix","Matrix","#3dff74"],["dark","Dark","#3a4250"],["tactical","Tactical","#ff3b30"],["light","Light","#cfdde5"]];
-const curTheme = () => document.documentElement.dataset.theme || "jarvis";
+const THEMES = [["iron","Iron","#ffbf3f"],["matrix","Matrix","#3dff74"],["dark","Dark","#3a4250"],["orrery","Orrery","#3ff2ff"],["tactical","Tactical","#ff3b30"],["light","Light","#cfdde5"]];
+const curTheme = () => document.documentElement.dataset.theme || "orrery";
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 $("themesel").innerHTML = THEMES.map(([id, nm]) => `<option value="${id}">${nm}</option>`).join("");
 $("themesel").addEventListener("change", e => setTheme(e.target.value));
+let SHIFT = false; addEventListener("keydown", e => SHIFT = e.shiftKey); addEventListener("keyup", e => SHIFT = e.shiftKey);
+function whimsyOpt(show){   // the secret theme only appears in the menu while Shift is held (or while it's on)
+  const sel = $("themesel"), o = sel.querySelector('option[value="whimsical"]');
+  if (show && !o) sel.insertAdjacentHTML("beforeend", `<option value="whimsical">✦ Whimsical</option>`);
+  else if (!show && o && curTheme() !== "whimsical") o.remove();
+}
+$("themesel").addEventListener("mousedown", e => whimsyOpt(e.shiftKey || SHIFT));
+$("themesel").addEventListener("keydown", e => whimsyOpt(e.shiftKey));
 function setTheme(t){
   document.documentElement.dataset.theme = t; store.set("hq.theme", t);
-  $("themesel").value = t;
+  whimsyOpt(t === "whimsical"); $("themesel").value = t;
   RD.key = ""; WS.sprite = null; RAIN.color = null; if (RAIN.ctx && BG.mode === "rain") RAIN.ctx.clearRect(0, 0, RAIN.c.width, RAIN.c.height); if (S) renderRadar(S.projects);
 }
 
@@ -356,7 +370,7 @@ function localLink(url){ // on the phone, 127.0.0.1:PORT means "this Mac over Ta
   const u = new URL(url); return `https://${h}:${u.port}${u.pathname}`;
 }
 
-function renderVitals(v){ $("vitals").innerHTML = barChips(v, S.allowances) + fxChip(); }
+function renderVitals(v){ $("vitals").innerHTML = barChips(v, S.allowances); }
 function renderAllow(list){
   $("allow").innerHTML = list.map(a => {
     const f = a.cap && a.used != null ? Math.min(1, a.used / a.cap) : 0, cls = f >= 1 ? "red" : f >= .8 ? "amb" : "";
@@ -796,7 +810,9 @@ function rainFrame(ts){   // draws whichever background is picked
   const eco = document.body.classList.contains("eco");
   if (ts - RAIN.last < (BG.mode === "rain" ? (eco ? 90 : 50) : (eco ? 66 : 33))) return;   // rain ~20 fps, others ~30 (half in eco)
   RAIN.last = ts;
-  if (!RAIN.color) { RAIN.color = cssv("--cy") || "#3ff2ff"; RAIN.head = cssv("--hi") || "#ffffff"; }
+  if (!RAIN.color) { RAIN.color = cssv("--cy") || "#3ff2ff"; RAIN.head = cssv("--hi") || "#ffffff";
+    const t = curTheme(), k = {iron:1.75, matrix:1.6, tactical:1.9, light:1.5, whimsical:1.4}[t];   // per-theme network tuning
+    RAIN.net = k ? {k, line: t === "light" ? mix(RAIN.color, "#000000", .1) : mix(RAIN.color, RAIN.head, .3), glow: t !== "light"} : {k:1, line:RAIN.color, glow:false}; }
   if (BG.mode === "stars") return starsDraw();
   if (BG.mode === "network") return netDraw();
   if (BG.mode === "embers") return embersDraw();
@@ -848,16 +864,18 @@ function netDraw(){
   const P = BG.pts;
   for (const p of P) { p.x += p.vx; p.y += p.vy;
     if (p.x < 0 || p.x > c.width) p.vx *= -1; if (p.y < 0 || p.y > c.height) p.vy *= -1; }
-  ctx.strokeStyle = RAIN.color; ctx.lineWidth = 1;
+  const N = RAIN.net || {k:1, line:RAIN.color};
+  ctx.strokeStyle = N.line; ctx.lineWidth = N.k > 1 ? 1.2 : 1;
   for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
     const dx = P[i].x - P[j].x, dy = P[i].y - P[j].y, d2 = dx*dx + dy*dy;
     if (d2 > L*L) continue;
-    ctx.globalAlpha = (1 - Math.sqrt(d2)/L) * .6;
+    ctx.globalAlpha = Math.min(1, (1 - Math.sqrt(d2)/L) * .6 * N.k);
     ctx.beginPath(); ctx.moveTo(P[i].x, P[i].y); ctx.lineTo(P[j].x, P[j].y); ctx.stroke();
   }
   ctx.fillStyle = RAIN.color; ctx.globalAlpha = .9;
+  if (N.glow) { ctx.shadowColor = RAIN.color; ctx.shadowBlur = 8; }
   for (const p of P) ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
-  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0; ctx.globalAlpha = 1;
 }
 // Embers: sparks rising from the bottom, swaying, fading as they climb
 function embersDraw(){
@@ -1274,13 +1292,13 @@ refresh();
    eco (auto): Mac throttling, CPU > 70 % for 2 checks (10 s), or the page drawing < 40 fps -> static floor, no blur, map 30 fps.
    Back to full only after 4 calm checks (20 s) and at least 2 min in eco, so it never flickers. The FX chip cycles Auto / Full / Eco. */
 const FX = {mode: store.get("hq.fx") || "auto", eco:false, why:"", hi:0, lo:0, since:0, idle:false, n:0, t0:0, fps:60};
-function fxChip(){
-  const on = document.body.classList.contains("eco");
-  const txt = FX.mode === "auto" ? (on ? `AUTO · ECO` : "AUTO") : FX.mode.toUpperCase();
-  const tip = FX.mode === "auto" ? (on ? `Lighter visuals: ${FX.why}. Back to full after 20 s of calm (2 min minimum).` : "Visuals adapt to CPU and heat. Click to force Full or Eco.") : `Forced ${FX.mode}. Click to change.`;
-  return `<span class="chip fx${on ? " eco" : ""}" id="fxchip" role="button" tabindex="0" title="${esc(tip)}">FX <b>${txt}</b></span>`;
+function fxApply(){
+  const on = FX.mode === "eco" || FX.mode === "auto" && FX.eco;
+  document.body.classList.toggle("eco", on);
+  $("fxsel").value = FX.mode; $("fxsel").options[0].text = FX.mode === "auto" && on ? "Auto · Eco" : "Auto";
+  $("fxwrap").classList.toggle("eco", on);
+  $("fxwrap").title = FX.mode === "auto" ? (on ? `Lighter visuals: ${FX.why}. Back to full after 20 s of calm (2 min minimum).` : "Visual effects adapt to CPU and heat") : `Visual effects forced to ${FX.mode}`;
 }
-function fxApply(){ document.body.classList.toggle("eco", FX.mode === "eco" || FX.mode === "auto" && FX.eco); if (S) renderVitals(S.vitals); }
 function fxCheck(v){
   if (FX.mode === "auto" && !FX.idle) {
     const hot = v.speed_limit < 100, busy = v.cpu_pct > 70, slow = FX.fps < 40;
@@ -1310,9 +1328,8 @@ function fxIdle(e){
 }
 ["focus", "blur", "pointerdown", "keydown"].forEach(e => addEventListener(e, fxIdle));
 document.addEventListener("visibilitychange", fxIdle);
-$("vitals").addEventListener("click", e => {
-  if (!e.target.closest("#fxchip")) return;
-  FX.mode = {auto:"full", full:"eco", eco:"auto"}[FX.mode]; store.set("hq.fx", FX.mode);
+$("fxsel").addEventListener("change", e => {
+  FX.mode = e.target.value; store.set("hq.fx", FX.mode);
   if (FX.mode === "auto") { FX.eco = false; FX.hi = FX.lo = 0; }
   fxApply();
 });
