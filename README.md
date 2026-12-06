@@ -142,6 +142,8 @@ hq outbox <project> [n]  show the manager's latest results
 hq tasks <project> · hq approve <project> <id>
 hq use <id> [n]         count usage against an allowance
 hq guest add|set|rm|list <who> [project]  personal link that opens on someone's project
+hq facts <project> [--fresh]  live numbers, each with its source and fetch time
+hq skeptic <project>    independent check of the manager's latest review
 ```
 
 ## Jarvis and costs
@@ -153,6 +155,26 @@ Without it, Claude reads the raw notes.
 
 Workers only run after you approve a task. They can edit that project's files but can't commit, push, post, email,
 delete or spend.
+
+## Live facts and the Skeptic
+
+Managers go wrong by quoting stale files. Two things guard against that:
+
+- **Live facts** (`facts.py`): before every manager run, HQ fetches current numbers and gives them to the manager,
+  each with its source and the time it was fetched. Set the sources per project in `<project>/agent/facts.json`:
+  ```json
+  {"uploads":   {"log": "data/uploads.jsonl", "pause_file": "data/HOLD", "ytdlp": ".venv/bin/yt-dlp"},
+   "app_store": {"app_id": 123456789, "country": "us", "search_terms": ["my app", "storm tracker"]}}
+  ```
+  `uploads` reads public post stats (YouTube/TikTok) with yt-dlp. `app_store` reads the public iTunes listing
+  and search ranks. Private projects never make network calls.
+- **The Skeptic** (`agents/skeptic.md`): a separate, read-only reviewer that doesn't share the manager's goals. It
+  checks every claim the manager lists (each needs a source and a date) against the live facts, the files and
+  official pages, and its verdict (pass, caution or fail) sits above the review. Wrong claims go to
+  `agent/corrections.md`, which managers read and can't edit. A fail queues one correction round, never more.
+  Turn it on per project with `"skeptic": true` in projects.json. It runs on Haiku (`skeptic_model` in
+  `data/jarvis/config.json`) and falls back to `ask-ai` when your usage is high. It can be wrong too, so check its
+  "wrong" calls before you act on them.
 
 ## License
 

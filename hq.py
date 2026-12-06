@@ -1297,7 +1297,7 @@ def _wait_runs():
 def main():
     J.bind(sys.modules[__name__])
     argv = sys.argv[1:]
-    cmds = {"status", "projects", "add", "actions", "start", "stop", "run", "log", "serve", "passcode", "hook", "use", "statusline", "postq", "allowances", "stage", "jarvis", "pm", "tasks", "approve", "inbox", "outbox", "guest", "-h", "--help"}
+    cmds = {"status", "projects", "add", "actions", "start", "stop", "run", "log", "serve", "passcode", "hook", "use", "statusline", "postq", "allowances", "stage", "jarvis", "pm", "tasks", "approve", "inbox", "outbox", "guest", "facts", "skeptic", "-h", "--help"}
     if argv and argv[0] not in cmds:  # `hq my-app …` → open Claude there
         p = get_project(argv[0])
         os.chdir(p["dir"])
@@ -1312,6 +1312,8 @@ def main():
     a = sub.add_parser("inbox"); a.add_argument("project"); a.add_argument("text", nargs="*")
     a = sub.add_parser("outbox"); a.add_argument("project"); a.add_argument("n", nargs="?", type=int, default=1)
     a = sub.add_parser("approve"); a.add_argument("project"); a.add_argument("task", type=int)
+    a = sub.add_parser("facts", help="live numbers with source + time (read-only)"); a.add_argument("project"); a.add_argument("--fresh", action="store_true")
+    a = sub.add_parser("skeptic", help="independent check of the latest manager review"); a.add_argument("project")
     a = sub.add_parser("guest"); a.add_argument("op", choices=["add", "set", "rm", "list"]); a.add_argument("who", nargs="?"); a.add_argument("project", nargs="?")
     a = sub.add_parser("stage"); a.add_argument("project"); a.add_argument("stage", nargs="?", choices=STAGES)
     a = sub.add_parser("actions"); a.add_argument("project")
@@ -1352,6 +1354,8 @@ def main():
     elif o.cmd == "outbox":
         fs = sorted((J.adir(get_project(o.project)["name"]) / "outbox").glob("*.md"))[-o.n:]
         print("\n\n".join(f.read_text() for f in fs) or "nothing yet")
+    elif o.cmd == "facts": print(J.live_facts(get_project(o.project)["name"], fresh=o.fresh))
+    elif o.cmd == "skeptic": print(J.skeptic_latest(get_project(o.project)["name"]))
     elif o.cmd == "tasks":
         for t in J.tasks(get_project(o.project)["name"]): print(f"#{t['id']:<3} {t['status']:<9} {t['title']}")
     elif o.cmd == "approve":

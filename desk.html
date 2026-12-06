@@ -61,6 +61,9 @@ select{width:auto}
 .empty{color:var(--mute);font-size:15px}
 details.out{border-top:1px solid var(--line);padding:10px 0}
 details.out:first-of-type{border-top:0;padding-top:0}
+.skp{margin-top:10px;padding:8px 12px;border-radius:8px;border-left:3px solid var(--grn);background:color-mix(in srgb,var(--grn) 10%,transparent);font-size:13px}
+.skp.caution{border-color:var(--amb);background:color-mix(in srgb,var(--amb) 10%,transparent)}
+.skp.fail{border-color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
 details.out summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline}
 details.out summary::-webkit-details-marker{display:none}
 details.out summary .t1{font-weight:600;color:var(--hi);flex:1}
@@ -224,6 +227,7 @@ function renderProject(){
       <div class="status"><span>Stage <b>${esc(p.stage)}</b></span><span>Now <b>${p.running ? esc(p.running) + " working…" : "idle"}</b></span>
         <span>Tasks <b>${nDone} done · ${nOpen} open</b></span><span>Last review <b>${esc(r.at || "never")}</b></span>${p.private ? `<span><b>private</b>: stays on this Mac</span>` : ""}</div>
       ${r.summary ? `<div class="md"><p>${esc(r.summary)}</p></div>` : `<div class="empty">No review yet. Send it a request above.</div>`}
+      ${r.skeptic ? `<div class="skp ${esc(r.skeptic.verdict)}" title="Checked by ${esc(r.skeptic.by || "the Skeptic")} at ${esc(r.skeptic.at || "")}"><b>Skeptic: ${esc(r.skeptic.verdict.toUpperCase())}</b> ${esc(r.skeptic.summary || "")}</div>` : ""}
     </div>
     ${controls(p)}
     <div class="grid2">

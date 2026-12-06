@@ -495,7 +495,7 @@ function renderRadar(ps){
     const jobsOn = p.jobs.filter(j => j.state !== "off").length, jobsAll = p.jobs.length, n = agentsOf(p).length;
     const pm = p.pm || {}, pmOn = !!pm.running, pmAt = (pm.report || {}).at;
     const pmName = pmOf(p);
-    const pmTip = `${pmName}, project manager for ${p.title} · ${pmOn ? pm.running + " running now" : pmAt ? "last review " + pmAt.slice(5) : "no review yet"}`;
+    const pmTip = `${pmName}, project manager for ${p.title} · ${pmOn ? pm.running + " running now" : pmAt ? "last review " + pmAt.slice(5) : "no review yet"}${(pm.report || {}).skeptic ? " · skeptic " + pm.report.skeptic.verdict : ""}`;
     d += `<g class="node st-${p.status}${p.name === sel ? " sel" : ""}" data-p="${esc(p.name)}">
       <circle class="porbit" cx="${C}" cy="${C}" r="${R}" pathLength="360"/>
       <line class="link${on || pmOn ? " flow" : ""}" style="stroke:${c}" stroke-opacity="${on || pmOn ? .8 : p.status === "idle" ? .16 : .4}" stroke-width="${on || pmOn ? 2.4 : 1.4}"/>

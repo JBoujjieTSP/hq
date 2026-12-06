@@ -24,11 +24,13 @@ STAGES = ["idea", "building", "beta", "live"]
 LOCK = threading.Lock()
 DEFAULTS = {"daily_at": "08:30", "catchup_hours": 3, "max_5h": 70, "max_week": 80, "manual_max_5h": 90, "auto_pm_max": 2, "max_parallel": 2, "auto_inbox_per_day": 3}
 PM_TOOLS = ["Read", "Grep", "Glob", "Bash(git status*)", "Bash(git log*)", "Bash(git diff*)", "Bash(git show*)",
-            "Bash(ls *)", "Bash(wc *)", "Bash(hq log *)", "Bash(hq stage *)", "Bash(hq actions *)",
+            "Bash(ls *)", "Bash(wc *)", "Bash(hq log *)", "Bash(hq stage *)", "Bash(hq actions *)", "Bash(hq facts *)",
             "Bash(uv run pytest*)", "Bash(uv run python -m pytest*)", "Bash(pytest*)", "Bash(npm test*)"]
 WORK_TOOLS = ["Read", "Grep", "Glob", "Edit", "Write", "MultiEdit", "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)",
               "Bash(ls *)", "Bash(mkdir *)", "Bash(uv run pytest*)", "Bash(uv run python -m pytest*)", "Bash(pytest*)",
               "Bash(npm test*)", "Bash(npm run build*)", "Bash(npm run lint*)", "Bash(hq log *)"]
+SKEPTIC_TOOLS = ["Read", "Grep", "Glob", "Bash(hq facts *)"]
+SKEPTIC_WEB = ["WebFetch", "WebSearch"]
 NEVER = ["Bash(git push*)", "Bash(git reset*)", "Bash(git checkout*)", "Bash(rm *)", "Bash(curl *)", "Bash(wget *)",
          "Bash(*outreach*)", "Bash(*send*)", "Bash(hq postq*)", "Bash(hq run*)", "Bash(hq start*)",
          "Bash(hq stop*)", "WebFetch", "mcp__claude-in-chrome",
@@ -190,9 +192,9 @@ def _start(key, kind, label, fn):
     return f"{label} started"
 
 
-def _claude(prompt, cwd, tools, disallow=None, mode=None, timeout=1200):
+def _claude(prompt, cwd, tools, disallow=None, mode=None, timeout=1200, model="sonnet"):
     claude = shutil.which("claude", path=H.EXTRA_PATH) or "claude"
-    cmd = [claude, "-p", prompt, "--output-format", "json", "--model", "sonnet"]
+    cmd = [claude, "-p", prompt, "--output-format", "json", "--model", model]
     cmd += ["--allowedTools", *tools] if tools else []
     cmd += ["--disallowedTools", *(disallow or NEVER)]
     if mode: cmd += ["--permission-mode", mode]
@@ -336,10 +338,12 @@ def pm_run(name, goal="", why="manual"):
             title=title, name=name, stage=reg.get("stage", "idea"), stages=" → ".join(STAGES), folder=adir(name),
             role=_role(name) or "(none: use your judgement)",
             goal=goal or "(no specific goal: review the project and decide the most useful next steps)",
-            digest=digest(name), notes=notes[-4000:],
+            digest=digest(name), notes=notes[-4000:], facts=live_facts(name), corrections=corrections(name) or "(none yet)",
             backlog="\n".join(f"- [{t['status']}] #{t['id']} {t['title']}" for t in open_t) or "(empty)")
         out = _claude(prompt, reg["dir"], PM_TOOLS, timeout=1200)
         j = _json_out(out) or {"summary": out[:800] or "The manager returned nothing.", "tasks": []}
+        body = re.sub(r"```json\s*\{.*?\}\s*```\s*$", "", out, flags=re.S).strip()   # the reply itself: prompts, copy, checklists
+        sk = skeptic(name, j, body) if reg.get("skeptic") else None
         ts = tasks(name); nid = max([t["id"] for t in ts] or [0]) + 1
         for t in (j.get("tasks") or [])[:6]:
             if not t.get("title"): continue
@@ -351,21 +355,103 @@ def pm_run(name, goal="", why="manual"):
             set_stage(name, j["stage"], f"manager: {j.get('stage_reason', '')}")
         H._write_json(adir(name) / "report.json", {"at": now(), "goal": goal, "summary": j.get("summary", ""),
                                                     "did": j.get("did", []), "blocked": j.get("blocked", []),
-                                                    "ask_user": j.get("ask_user", ""), "why": why})
-        L = [str(j.get("summary", "")), ""]
+                                                    "ask_user": j.get("ask_user", ""), "why": why,
+                                                    "claims": (j.get("claims") or [])[:40], "skeptic": sk})
+        L = (_skeptic_md(sk) if sk else []) + [str(j.get("summary", "")), ""]
         if goal: L[:0] = [f"**Request:** {goal}", ""]
         for head, items in (("Did", j.get("did")), ("Proposed tasks (approve on the hub or with `hq approve`)",
                             [f"{t.get('title')} — {t.get('why', '')}" for t in (j.get("tasks") or []) if t.get("title")]),
                             ("Blocked", j.get("blocked"))):
             if items: L += [f"## {head}", *[f"- {x}" for x in items], ""]
         if j.get("ask_user"): L += ["## Question for you", str(j["ask_user"])]
-        body = re.sub(r"```json\s*\{.*?\}\s*```\s*$", "", out, flags=re.S).strip()   # the reply itself: prompts, copy, checklists
         if len(body) > 200: L += ["", "## Full reply", "", body[-12000:]]
         _outbox(name, "pm", f"{title} manager review" + (f" ({why})" if why != "manual" else ""), "\n".join(L))
         H.shared_append(name, {"at": now()[5:], "sid": "pm", "where": "manager",
                                "ask": f"Manager review{': ' + goal[:120] if goal else ''}",
-                               "did": str(j.get("summary", ""))[:300]})
+                               "did": (f"[skeptic: {sk['verdict']}] " if sk else "") + str(j.get("summary", ""))[:300]})
+        if sk and sk["verdict"] == "fail" and not goal.startswith("SKEPTIC"):   # one correction round, never a loop
+            inbox_add(name, "SKEPTIC: the independent check failed your last review. Fix these before anything else, "
+                            "using `hq facts " + name + "` and the files, then give the corrected plan:\n"
+                            + "\n".join(f"- {x}" for x in _bad(sk)), who="skeptic")
     return _start(name, "pm", f"{title} manager", job)
+
+
+# ─── live facts + the skeptic (an independent checker, not the PM checking itself) ──
+def live_facts(name, fresh=False):
+    import facts as F
+    reg = _reg(name)
+    return F.facts(name, reg["dir"], private=bool(reg.get("private")), fresh=fresh) if reg else "no such project"
+
+
+def corrections(name):
+    d = adir(name); f = d / "corrections.md" if d else None
+    return f.read_text().strip()[-3000:] if f and f.exists() else ""
+
+
+def _bad(sk):
+    out = [f"{c.get('claim')} → {c.get('result')}: {c.get('evidence', '')}" for c in sk.get("checks", [])
+           if c.get("result") in ("wrong", "stale")]
+    return out + [str(m) for m in sk.get("missed", [])]
+
+
+def _skeptic_md(sk):
+    n = {r: sum(1 for c in sk.get("checks", []) if c.get("result") == r) for r in ("confirmed", "wrong", "stale", "unverified")}
+    head = {"pass": "✅ Skeptic: PASS", "caution": "⚠️ Skeptic: CAUTION", "fail": "⛔ Skeptic: FAIL, don't act on the flagged claims"}.get(sk["verdict"], "Skeptic")
+    L = [f"**{head}** ({n['confirmed']} confirmed, {n['wrong']} wrong, {n['stale']} stale, {n['unverified']} unverified; {sk.get('by', '')})",
+         str(sk.get("summary", ""))]
+    for c in sk.get("checks", []):
+        if c.get("result") != "confirmed": L.append(f"- **{c.get('result')}**: {c.get('claim')} ({c.get('evidence', '')})")
+    L += [f"- **missed**: {m}" for m in sk.get("missed", [])]
+    return L + ["", "---", ""]
+
+
+def skeptic(name, j, review):
+    """Check a PM review against live facts and the files. Claude (Haiku, read-only) when the budget allows, else a free helper AI."""
+    reg = _reg(name); title = reg.get("title", name); private = bool(reg.get("private"))
+    claims = [c for c in (j.get("claims") or []) if isinstance(c, dict)]
+    unsourced = [c.get("claim", "") for c in claims if not str(c.get("source", "")).strip()]
+    prompt = (AG / "skeptic.md").read_text().format(
+        title=title, name=name, facts=live_facts(name), corrections=corrections(name) or "(none)", role=_role(name) or "(none)",
+        web="" if private else "You may also read official pages on the web (platform rules, App Store docs, campaign pages).",
+        claims="\n".join(f"- {c.get('claim')} [source: {c.get('source') or 'NONE GIVEN'}; as of {c.get('as_of') or '?'}]" for c in claims)
+               or "(the PM listed no claims: check every factual statement in the review yourself)",
+        review=(str(j.get("summary", "")) + "\n\n" + review)[-9000:])
+    sk, by = None, ""
+    if budget_ok()[0]:
+        out = _claude(prompt, reg["dir"], SKEPTIC_TOOLS + ([] if private else SKEPTIC_WEB),
+                      disallow=[x for x in NEVER if x not in SKEPTIC_WEB] + ["Edit", "Write", "MultiEdit", "NotebookEdit"] + (SKEPTIC_WEB if private else []),
+                      timeout=600, model=cfg().get("skeptic_model", "haiku"))
+        sk, by = _json_out(out), f"Claude {cfg().get('skeptic_model', 'haiku')}, read-only"
+    if not sk:   # free fallback: compares against the live facts only, can't open files
+        ask = shutil.which("ask-ai", path=H.EXTRA_PATH)
+        try:
+            r = subprocess.run([ask] + (["--private"] if private else []) + ["You cannot open files or the web: judge only from the text given. " + prompt],
+                               input="", capture_output=True, text=True, timeout=300, env=H._env()) if ask else None
+            sk, by = _json_out(r.stdout if r else ""), "free helper AI, facts only"
+        except (OSError, subprocess.TimeoutExpired):
+            sk = None
+    if not sk or sk.get("verdict") not in ("pass", "caution", "fail"):
+        sk, by = {"verdict": "caution", "summary": "The skeptic could not run, so nothing in this review was checked.", "checks": [], "missed": []}, "not run"
+    for u in unsourced:   # a claim with no source can't pass, whatever the checker said
+        sk.setdefault("checks", []).append({"claim": u, "result": "unverified", "evidence": "the PM gave no source"})
+    if sk["verdict"] == "pass" and unsourced: sk["verdict"] = "caution"
+    sk.update(by=by, at=now())
+    bad = _bad(sk)
+    if bad:   # durable: the PM can't edit agent/, and sees these at the start of every run
+        f = adir(name) / "corrections.md"
+        old = f.read_text() if f.exists() else "# Corrections from the Skeptic\nClaims a manager made that a source contradicted. Never repeat them.\n"
+        f.write_text(old + f"\n## {now()}\n" + "\n".join(f"- {x[:400]}" for x in bad) + "\n")
+    return sk
+
+
+def skeptic_latest(name):
+    """`hq skeptic <project>`: re-check the newest manager review."""
+    d = adir(name); rep = report(name)
+    pm = sorted((d / "outbox").glob("*-pm.md")) if d else []
+    if not pm: return "no manager review yet"
+    sk = skeptic(name, {"summary": rep.get("summary", ""), "claims": rep.get("claims", [])}, pm[-1].read_text())
+    rep["skeptic"] = sk; H._write_json(d / "report.json", rep)
+    return "\n".join(_skeptic_md(sk)[:-3])
 
 
 def work(name, tid):
@@ -420,6 +506,9 @@ def brief(why="manual"):
             open_t = [t for t in tasks(n) if t["status"] in ("proposed", "approved", "doing", "blocked")]
             blocks.append(f"## {p['title']} ({n}) — stage {p.get('stage', 'idea')}\n{dig.get(n, '')}\n"
                           f"last manager report: {rep.get('at', 'never')} {rep.get('summary', '')}\n"
+                          + (f"skeptic on that report: {rep['skeptic']['verdict'].upper()}: {rep['skeptic'].get('summary', '')} "
+                             + "; ".join(_bad(rep['skeptic']))[:600] + "\n" if rep.get("skeptic") else "")
+                          + f"live facts:\n{live_facts(n)[:1500]}\n"
                           f"open tasks: " + ("; ".join(f"#{t['id']} [{t['status']}] {t['title']}" for t in open_t) or "none"))
         prompt = (AG / "jarvis.md").read_text().format(
             today=datetime.now().strftime("%A %d %B %Y, %H:%M"), stages=" → ".join(STAGES),

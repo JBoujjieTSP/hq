@@ -22,4 +22,5 @@ Write exactly one JSON object in a ```json block, nothing else:
                 "needs_pm": false, "pm_goal": "if needs_pm: what its manager should look at"}}],
   "attention": ["things the user personally needs to decide or do, most urgent first"]}}
 ```
+Facts: the live facts beat any digest, note or manager report. Never pass on a claim the Skeptic marked wrong, stale or unverified as fact; if a manager report failed the Skeptic, say so in that project's status_line.
 Set needs_pm true only where a manager run would clearly pay off today (something stuck, failing, or a fresh direction). Change a stage only with clear evidence.
