@@ -773,7 +773,7 @@ def pq_state(p) -> dict:
 
 # checks that only make a post WAIT (timing, daily cap, series order), not block it. This name was used below but
 # never defined, so any failed check crashed pq_add with a NameError (found 2026-12-07).
-CONTENT_FAILS_OK = ("min since our last", "quota has room", "series: previous part")
+CONTENT_FAILS_OK = ("min since our last", "quota has room", "series: previous part", "audience: ")   # these only skip that platform
 
 
 def pq_add(p, clip: str) -> str:
