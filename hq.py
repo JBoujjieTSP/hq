@@ -867,6 +867,15 @@ def pq_studio(p, clip: str) -> str:
     return f"couldn't get under 10 MB: {out}"
 
 
+# the posting worker: Chrome (incl. file upload) + its own hq and pre-post check commands + reading the rules; nothing else
+PQ_TOOLS = ["Read", "Bash(hq postq *)", "Bash(uv run * check *)",
+            "mcp__claude-in-chrome__tabs_context_mcp", "mcp__claude-in-chrome__tabs_create_mcp", "mcp__claude-in-chrome__tabs_close_mcp",
+            "mcp__claude-in-chrome__navigate", "mcp__claude-in-chrome__get_page_text", "mcp__claude-in-chrome__find",
+            "mcp__claude-in-chrome__read_page", "mcp__claude-in-chrome__computer", "mcp__claude-in-chrome__browser_batch",
+            "mcp__claude-in-chrome__javascript_tool", "mcp__claude-in-chrome__form_input", "mcp__claude-in-chrome__file_upload"]
+PQ_NEVER = ["Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Agent", "Task", "Bash(rm *)", "Bash(curl *)"]
+
+
 def pq_run(p, why="manual") -> str:
     held = [f["label"] for f in p.get("flags", []) if (p["dir"] / f["file"]).exists()]
     if held: return f"{p.get('title', p['name'])} is {', '.join(held).lower()} ({p['flags'][0]['file']}); resume it before posting"
@@ -1296,6 +1305,9 @@ def serve(port=PORT):
             time.sleep(5)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Hub)
     threading.Thread(target=pq_scheduler, daemon=True).start()
+    import cwatch as CW
+    CW.H = sys.modules[__name__]
+    threading.Thread(target=CW.scheduler, daemon=True).start()   # campaign verdict watcher (every few hours)
     threading.Thread(target=voice_reaper, daemon=True).start()
     threading.Thread(target=J.scheduler, daemon=True).start()
     print(f"HQ hub on http://127.0.0.1:{port}  (localhost only; phone via tailscale serve)")
@@ -1313,7 +1325,7 @@ def _wait_runs():
 def main():
     J.bind(sys.modules[__name__])
     argv = sys.argv[1:]
-    cmds = {"status", "projects", "add", "actions", "start", "stop", "run", "log", "serve", "passcode", "hook", "use", "statusline", "postq", "allowances", "stage", "jarvis", "pm", "tasks", "approve", "inbox", "outbox", "guest", "facts", "skeptic", "clean", "-h", "--help"}
+    cmds = {"status", "projects", "add", "actions", "start", "stop", "run", "log", "serve", "passcode", "hook", "use", "statusline", "postq", "allowances", "stage", "jarvis", "pm", "tasks", "approve", "inbox", "outbox", "guest", "facts", "skeptic", "clean", "cwatch", "-h", "--help"}
     if argv and argv[0] not in cmds:  # `hq my-app …` → open Claude there
         p = get_project(argv[0])
         os.chdir(p["dir"])
@@ -1340,6 +1352,8 @@ def main():
     a = sub.add_parser("hook"); a.add_argument("event", choices=["session-start", "prompt", "stop"])
     a = sub.add_parser("use"); a.add_argument("id"); a.add_argument("n", nargs="?", type=float, default=1); a.add_argument("note", nargs="?", default="")
     sub.add_parser("statusline"); sub.add_parser("allowances")
+    a = sub.add_parser("cwatch", help="campaign verdict watcher: show, or run a check now (uses Claude + Chrome)")
+    a.add_argument("op", choices=["show", "run"]); a.add_argument("project")
     a = sub.add_parser("clean", help="files cleaner: plan, show, apply (needs the user's go-ahead), cancel")
     a.add_argument("op", choices=["plan", "show", "apply", "cancel"]); a.add_argument("project", nargs="?", help="project (plan) or plan id")
     a.add_argument("paths", nargs="*"); a.add_argument("--why"); a.add_argument("--ok"); a.add_argument("--by", default="terminal")
@@ -1409,6 +1423,12 @@ def main():
             u = "?" if a["used"] is None else f"{a['used']}{a['unit']}"
             print(f"{a['label']:<34} {u:>6}{'/' + str(a['cap']) + a['unit'] if a['cap'] else '':<8} "
                   f"{'↻ ' + a['resets'] if a['resets'] else '':<14} {a['note']}")
+    elif o.cmd == "cwatch":
+        import cwatch as CW
+        CW.H = sys.modules[__name__]
+        p = get_project(o.project)
+        if not p.get("campaign_watch"): sys.exit(f"{o.project} has no campaign watch")
+        print(CW.run(p, "manual") if o.op == "run" else CW.show(p))
     elif o.cmd == "clean":
         import clean as C
         C.H = sys.modules[__name__]

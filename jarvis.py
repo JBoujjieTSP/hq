@@ -241,6 +241,11 @@ def watch():
             except ValueError: hh = {}
             for x in hh.get("problems", []):
                 found[f"health:{p['name']}:{x['key']}"] = (p["name"], "Agent health: " + x["text"])
+        cw = reg["dir"] / reg["campaign_watch"] if reg.get("dir") and reg.get("campaign_watch") else None
+        if cw and cw.exists():          # the campaign verdict watcher (cwatch.py) needs the user
+            try: al = json.loads(cw.read_text()).get("alert")
+            except ValueError: al = None
+            if al: found[f"cwatch:{p['name']}"] = (p["name"], "Campaign watcher: " + al)
         w = inbox_pending(p["name"])
         if w and time.time() - w[0].stat().st_mtime > 1800:
             found[f"inbox:{p['name']}"] = (p["name"], f"{len(w)} request(s) waiting in the agent inbox (Claude usage limit or a busy agent)")
