@@ -19,6 +19,7 @@ button{--bc:var(--cy);font:600 14px var(--body);letter-spacing:.05em;color:var(-
   border:1px solid color-mix(in srgb,var(--bc) 45%,transparent);border-radius:7px;padding:7px 14px}
 button:disabled{opacity:.45;cursor:default}
 #c-mic.rec{--bc:var(--red);background:color-mix(in srgb,var(--red) 18%,transparent)}
+.openrow{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px} .openrow a{text-decoration:none}
 button.warn{--bc:var(--amb)} button.stop{--bc:var(--red)} button.ghost{--bc:var(--mute);background:none}
 header{min-height:var(--barh,54px);position:sticky;top:0;z-index:5;display:flex;flex-direction:column;gap:8px;padding:12px 18px;border-bottom:1px solid var(--line);
   background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -98,6 +99,7 @@ details.out summary .t2{color:var(--mute);font-size:13px;white-space:nowrap}
   <a class="logo" href="/" title="Back to HQ">H.Q.</a>
   <div class="clock" id="clock"></div>
   <a class="navbtn" href="/">◂ HQ</a>
+  <a class="navbtn" id="briefbtn" href="#" role="button" title="Jarvis's latest briefing on every project; make a new one from there">Brief</a>
   <div class="crumb">AGENTS DESK</div>
   </div>
   <div class="hrow"><div class="chips" id="vitals"></div></div>
@@ -105,6 +107,7 @@ details.out summary .t2{color:var(--mute);font-size:13px;white-space:nowrap}
 <div class="wrap">
   <nav id="nav" aria-label="Projects"></nav>
   <main>
+    <div id="openrow" class="openrow"></div>
     <div class="card compose">
       <h2 id="c-h">Tell the agents anything</h2>
       <textarea id="c-in" placeholder="Say what you want done, in your own words. Mention the project or pick it below; HQ files it with the right manager."></textarea>
@@ -169,6 +172,11 @@ function renderCompose(){
   sel.innerHTML = (D.scoped ? "" : `<option value="auto">Auto: HQ picks the project</option>`) + D.projects.map(p => `<option value="${esc(p.name)}">${esc(p.pm)} · ${esc(p.title)}</option>`).join("");
   sel.value = D.scoped ? D.projects[0].name : cur;
   $("c-h").textContent = view === "all" ? "Tell the agents anything" : `Tell the ${P(view)?.pm || "manager"}`;
+  const p = view === "all" ? null : P(view), ls = (p && p.links) || [];   // project's own pages (e.g. a dashboard), top of the desk
+  $("openrow").innerHTML = ls.map(l => l.up === false
+      ? `<button disabled title="Start it in Controls below">${esc(l.label)} is off</button>`
+      : `<a href="${esc(link(l.url))}" target="_blank" rel="noopener"><button>Open ${esc(l.label)} ↗</button></a>`).join("");
+  $("openrow").style.display = ls.length ? "" : "none";
 }
 $("c-to").onchange = () => { $("c-to").dataset.user = $("c-to").value; };
 

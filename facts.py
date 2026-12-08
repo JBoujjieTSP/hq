@@ -111,7 +111,20 @@ def app_store(d, c):
     return L
 
 
-SOURCES = {"uploads": uploads, "app_store": app_store}
+# ─── agent health (a project's own checker writes data/health.json) ──
+def health(d, c):
+    p = d / c.get("file", "data/health.json")
+    if not p.exists():
+        return ["Agent health: no check has run yet (the health job writes " + c.get("file", "data/health.json") + ")"]
+    h = json.loads(p.read_text())
+    L = [f"Agent health, checked {h['at'][:16].replace('T', ' ')}{' (project PAUSED)' if h.get('paused') else ''}: "
+         + ("no problems" if h.get("ok") else f"{len(h['problems'])} problem(s)") + f" [source: {c.get('file', 'data/health.json')}]"]
+    L += [f"  {a['state'].upper()} {a['name']}: {a['detail']}" for a in h.get("agents", [])]
+    L += [f"  PROBLEM: {x['text']}" for x in h.get("problems", [])]
+    return L
+
+
+SOURCES = {"uploads": uploads, "app_store": app_store, "health": health}
 
 
 def facts(name, folder, private=False, fresh=False):

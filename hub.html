@@ -265,6 +265,7 @@ body.idle *,body.idle::before{animation-play-state:paused!important}
   <div class="logo" id="logo">H.Q.</div>
   <div class="clock" id="clock">--:--:--</div>
   <a class="navbtn deskbtn" id="deskbtn" href="/desk" title="Agents desk: talk to every project's manager, approve their work, read results">Desk<b id="deskn"></b></a>
+  <a class="navbtn" id="briefbtn" href="#" role="button" title="Jarvis's latest briefing on every project; make a new one from there">Brief</a>
   </div>
   <div class="hrow tools">
   <div class="chips" id="vitals"></div>
@@ -1016,7 +1017,7 @@ function zoomTo(el, col, url){ // zoom into the atom, then open its page
 }
 addEventListener("pageshow", e => { if (e.persisted) { document.querySelectorAll(".zoom").forEach(z => z.remove()); document.querySelector("main").getAnimations().forEach(a => a.cancel()); } }); // back button
 function deskCount(){ // what is waiting on the user in the Agents desk: questions, tasks to approve, stuck tasks
-  const b = $("deskbtn"); if (S.viewer) { b.style.display = "none"; return; }
+  const b = $("deskbtn"); if (S.viewer) { b.style.display = "none"; $("briefbtn").style.display = "none"; return; }
   const n = S.projects.reduce((a, p) => { const pm = p.pm || {}, r = pm.report || {};
     return a + (r.ask_user && !r.answered ? 1 : 0) + (pm.tasks || []).filter(t => t.status === "proposed" || t.status === "blocked").length; }, 0);
   $("deskn").textContent = n || "";

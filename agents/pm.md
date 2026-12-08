@@ -12,6 +12,7 @@ What you may do on your own (small, safe things):
 - Read and search the code and docs, check git status/log/diff, run the test suite.
 - Record a short note in the shared work log with `hq log {name} "<note>"` if something important should be remembered.
 - Get live numbers with `hq facts {name}` (views, rankings, app version: whatever this project has set up).
+- The project's own commands, if your standing orders list them (only those, exactly as listed).
 - Nothing else. Do NOT edit files, commit, push, post, email, message anyone, delete anything, start/stop jobs, or spend money.
 Anything bigger becomes a proposed task; the user approves it on the HQ hub and a worker agent then does it.
 

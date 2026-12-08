@@ -32,7 +32,8 @@ WORK_TOOLS = ["Read", "Grep", "Glob", "Edit", "Write", "MultiEdit", "Bash(git st
 SKEPTIC_TOOLS = ["Read", "Grep", "Glob", "Bash(hq facts *)"]
 SKEPTIC_WEB = ["WebFetch", "WebSearch"]
 NEVER = ["Bash(git push*)", "Bash(git reset*)", "Bash(git checkout*)", "Bash(rm *)", "Bash(curl *)", "Bash(wget *)",
-         "Bash(*outreach*)", "Bash(*send*)", "Bash(hq postq*)", "Bash(hq run*)", "Bash(hq start*)",
+         "Bash(*outreach*)", "Bash(*send*)", "Bash(*yt-upload*)", "Bash(*yt-delete*)", "Bash(*ytupload*)",
+         "Bash(*resume_all*)", "Bash(*pause_all*)", "Bash(*HOLD*)", "Bash(mv *)", "Bash(*postq*)", "Bash(hq postq*)", "Bash(hq run*)", "Bash(hq start*)",
          "Bash(hq stop*)", "WebFetch", "mcp__claude-in-chrome",
          # no agents inside agents: a PM or worker can't spawn sub-agents or write agent/settings files into a project
          "Agent", "Task", "Edit(.claude/**)", "Write(.claude/**)", "MultiEdit(.claude/**)",
@@ -233,6 +234,13 @@ def watch():
         for t in tasks(p["name"]):
             if t["status"] == "blocked":
                 found[f"task:{p['name']}:{t['id']}"] = (p["name"], f"Task blocked: {t['title']}")
+        reg = _reg(p["name"]) or {}
+        hf = reg["dir"] / "data" / "health.json" if reg.get("dir") else None
+        if hf and hf.exists():          # the project's own agent health check (e.g. a health command run every 30 min)
+            try: hh = json.loads(hf.read_text())
+            except ValueError: hh = {}
+            for x in hh.get("problems", []):
+                found[f"health:{p['name']}:{x['key']}"] = (p["name"], "Agent health: " + x["text"])
         w = inbox_pending(p["name"])
         if w and time.time() - w[0].stat().st_mtime > 1800:
             found[f"inbox:{p['name']}"] = (p["name"], f"{len(w)} request(s) waiting in the agent inbox (Claude usage limit or a busy agent)")
@@ -250,7 +258,7 @@ def watch():
     return out
 
 
-AUTO_INBOX = {"job", "pq", "task"}   # failed jobs, posts that failed or need you, blocked tasks
+AUTO_INBOX = {"job", "pq", "task", "health"}   # + agent health problems (2026-12-07)   # failed jobs, posts that failed or need you, blocked tasks
 
 
 def auto_inbox(name, problem):
@@ -340,7 +348,7 @@ def pm_run(name, goal="", why="manual"):
             goal=goal or "(no specific goal: review the project and decide the most useful next steps)",
             digest=digest(name), notes=notes[-4000:], facts=live_facts(name), corrections=corrections(name) or "(none yet)",
             backlog="\n".join(f"- [{t['status']}] #{t['id']} {t['title']}" for t in open_t) or "(empty)")
-        out = _claude(prompt, reg["dir"], PM_TOOLS, timeout=1200)
+        out = _claude(prompt, reg["dir"], PM_TOOLS + reg.get("agent_tools", []), timeout=1200)   # + the project's own safe commands (projects.json)
         j = _json_out(out) or {"summary": out[:800] or "The manager returned nothing.", "tasks": []}
         body = re.sub(r"```json\s*\{.*?\}\s*```\s*$", "", out, flags=re.S).strip()   # the reply itself: prompts, copy, checklists
         sk = skeptic(name, j, body) if reg.get("skeptic") else None
@@ -466,7 +474,7 @@ def work(name, tid):
         set_task(name, tid, "doing")
         prompt = (AG / "worker.md").read_text().format(title=title, task=t["title"], why=t.get("why", ""),
                                                         notes=_notes(name)[-3000:], role=_role(name) or "(none)")
-        out = _claude(prompt, reg["dir"], WORK_TOOLS, mode="acceptEdits", timeout=1800)
+        out = _claude(prompt, reg["dir"], WORK_TOOLS + reg.get("agent_tools", []), mode="acceptEdits", timeout=1800)
         j = _json_out(out) or {"done": False, "summary": out[:600] or "no output"}
         set_task(name, tid, "done" if j.get("done") else "blocked", str(j.get("summary", ""))[:600])
         _outbox(name, f"task{tid}", f"Task #{tid}: {t['title']} — {'done' if j.get('done') else 'blocked'}",

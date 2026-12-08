@@ -744,7 +744,7 @@ def pq_candidates(p) -> list[dict]:
     queued = {e["clip"] for e in pq_load(p) if e["status"] != "removed"}
     want = [k for k, v in verdicts.items() if v.get("verdict") == "approved" and k not in posted and k not in queued]
     if not want: return []
-    idx = {m.stem: m for m in (d / "clips").rglob("*.mp4") if not {"_studio", "_rejected"} & set(m.parts)}
+    idx = {m.stem: m for m in (d / "clips").rglob("*.mp4") if not {"_studio", "_rejected"} & set(m.parts) and not any(x.startswith("_archive") for x in m.parts)}
     return [{"clip": k, "file": str(idx[k].relative_to(d)), "title": _clip_title(idx[k])} for k in want if k in idx]
 
 
@@ -771,9 +771,21 @@ def pq_state(p) -> dict:
             "auto": (f"{a.get('from')}–{a.get('to')}" + (" · paused until you clear the problem" if halted else "")) if a else None}
 
 
+# checks that only make a post WAIT (timing, daily cap, series order), not block it. This name was used below but
+# never defined, so any failed check crashed pq_add with a NameError (found 2026-12-07).
+CONTENT_FAILS_OK = ("min since our last", "quota has room", "series: previous part")
+
+
 def pq_add(p, clip: str) -> str:
     c = next((c for c in pq_candidates(p) if c["clip"] == clip), None)
     if not c: return "not an approved, unposted clip"
+    # series (2026-12-07): queue parts in order, so the worker (oldest first) posts them in order
+    txt = (p["dir"] / c["file"]).with_suffix(".txt")
+    m = re.search(r"^SERIES: (\S+) part (\d+)/(\d+)", txt.read_text(errors="replace"), re.M) if txt.exists() else None
+    if m and int(m.group(2)) > 1:
+        prev = f"{m.group(1)}p{int(m.group(2)) - 1}"
+        if prev not in {e["clip"] for e in pq_load(p) if e["status"] != "removed"} | {u.get("clip") for u in _uploads(p)}:
+            return f"Queue Part {int(m.group(2)) - 1} first: series parts post in order"
     code = ("import json,sys;from pathlib import Path;from " + p.get("post_check_module", "checks") + " import preflight\n"
             "print(json.dumps({pl:[list(x) for x in preflight(Path(sys.argv[1]),pl)] for pl in sys.argv[2:]}))")
     plats = p.get("post_platforms", ["youtube"])
@@ -1116,6 +1128,10 @@ class Hub(http.server.BaseHTTPRequestHandler):
             return self._send(200, (ROOT / "desk.html").read_bytes(), "text/html")
         if u.path == "/api/desk":
             return self._send(200, J.desk(scope))
+        if u.path == "/api/brief":   # the Brief button (bar.js): the latest Jarvis briefing, and whether a new one is being made
+            if scope: return self._send(403, {"error": "not yours"})
+            sm = J.summary()
+            return self._send(200, {"brief": sm["brief"], "running": bool((sm.get("runs") or {}).get("jarvis"))})
         if u.path == "/api/state":
             g = _guest(self._tok())
             return self._send(200, {**state(), "viewer": g["who"] if g else None, "home": g.get("project") if g else None})

@@ -52,10 +52,27 @@ html{overflow-y:scroll}
 .logo{font:700 22px var(--hud);letter-spacing:.45em;color:var(--cy);text-decoration:none;text-shadow:0 0 14px var(--glowc),0 2px 0 color-mix(in srgb,var(--cy) 30%,transparent)}
 .navbtn{font:600 12px var(--hud);letter-spacing:.18em;color:var(--cy);text-decoration:none;border:1px solid var(--line2);border-radius:16px;padding:6px 13px;
   background:color-mix(in srgb,var(--cy) 10%,transparent);box-shadow:0 0 12px -4px var(--glowc);display:inline-flex;align-items:center;gap:7px}
-.clock{font:500 15px var(--hud);color:var(--mute);letter-spacing:.12em}
+.clock{font:500 15px var(--hud);color:var(--mute);letter-spacing:.12em;font-variant-numeric:tabular-nums;min-width:6.9em;white-space:nowrap}   /* fixed width: the button next to it never shifts as the seconds tick */
 .chips{display:flex;flex-wrap:wrap;gap:5px}
 .hrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;min-height:30px}   /* top bar: row 1 logo, clock, page button; row 2 status and pickers */
 .chip{font:500 10px var(--hud);letter-spacing:.06em;padding:3px 8px;white-space:nowrap;border:1px solid var(--line2);border-radius:20px;color:var(--mute);
   background:color-mix(in srgb,var(--surface) 70%,transparent);box-shadow:inset 0 2px 5px var(--drop),0 1px 0 color-mix(in srgb,var(--hi) 6%,transparent)}
 .chip b{color:var(--txt);font-weight:700}
 .chip.hot{border-color:color-mix(in srgb,var(--amb) 60%,transparent);color:var(--amb)} .chip.hot b{color:var(--amb)}
+
+/* Brief button panel (bar.js briefOpen), shared by the hub and the desk */
+#briefov{position:fixed;inset:0;z-index:9000;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(3px);display:flex;justify-content:center;align-items:flex-start;padding:64px 14px 14px;overflow:auto}
+#briefov .bx{width:min(760px,100%);background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:18px 20px;color:var(--txt);font:14px/1.5 var(--ui,system-ui);box-shadow:0 10px 40px var(--drop)}
+#briefov .bh{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#briefov .bh b{font:600 13px var(--hud);letter-spacing:.18em;color:var(--cy)}
+#briefov .bh span{color:var(--mute);font-size:12px;flex:1}
+#briefov .bh button,#briefov .bnew{font:600 11px var(--hud);letter-spacing:.12em;color:var(--cy);background:none;border:1px solid var(--line2);border-radius:14px;padding:5px 11px;cursor:pointer}
+#briefov .bnew[disabled]{opacity:.6;cursor:default}
+#briefov .hl{font-size:17px;color:var(--hi);margin:4px 0 14px}
+#briefov h4{font:600 11px var(--hud);letter-spacing:.18em;color:var(--mute);margin:16px 0 6px}
+#briefov ul{margin:0;padding-left:18px} #briefov li{margin:4px 0}
+#briefov .pj{border-top:1px solid var(--line2);padding:9px 0}
+#briefov .pj .n{color:var(--hi);font-weight:600;text-transform:capitalize}
+#briefov .pj .st{font:600 10px var(--hud);letter-spacing:.12em;color:var(--bg);background:var(--cy-dim);border-radius:8px;padding:1px 7px;margin-left:6px}
+#briefov .pj .nx{color:var(--mute)}
+#briefov .raw{white-space:pre-wrap;color:var(--mute);font-size:12px;max-height:200px;overflow:auto}
