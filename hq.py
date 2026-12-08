@@ -876,8 +876,21 @@ PQ_TOOLS = ["Read", "Bash(hq postq *)", "Bash(uv run * check *)",
 PQ_NEVER = ["Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Agent", "Task", "Bash(rm *)", "Bash(curl *)"]
 
 
+def _pq_allowed(p) -> bool:
+    """data/POST_QUEUE_OK (user 2026-12-08: "post or schedule the 4"): the post queue may run while the project is paused.
+    Holds the clips allowed, one per line; it's removed once none of them is still queued."""
+    f = p["dir"] / "data" / "POST_QUEUE_OK"
+    if not f.exists(): return False
+    ok = {x.strip() for x in f.read_text().splitlines() if x.strip() and not x.startswith("#")}
+    q = pq_load(p)
+    if not any(e["clip"] in ok and e["status"] == "queued" for e in q):
+        f.unlink(); return False
+    return all(e["clip"] in ok for e in q if e["status"] == "queued")   # anything else queued: stay paused
+
+
 def pq_run(p, why="manual") -> str:
     held = [f["label"] for f in p.get("flags", []) if (p["dir"] / f["file"]).exists()]
+    if held and _pq_allowed(p): held = []   # user let the queued clips post while the rest stays paused
     if held: return f"{p.get('title', p['name'])} is {', '.join(held).lower()} ({p['flags'][0]['file']}); resume it before posting"
     with _pq_lock(p):
         return _pq_start(p, why)
@@ -914,6 +927,8 @@ def pq_scheduler():
                 if any(e["status"] in ("needs-you", "failed") for e in q): continue   # halted until the user clears it
                 last = max((u.get("at", "") for u in _uploads(p)), default="")
                 if last and (datetime.now() - datetime.fromisoformat(last)).total_seconds() < 45 * 60: continue
+                st = p["dir"] / "data/logs/hq_poster.log"   # a run that posted nothing (all waiting on timing): no new run for 45 min
+                if st.exists() and time.time() - st.stat().st_mtime < 45 * 60: continue
                 pq_run(p, "auto")
         except Exception as e:  # never let the scheduler kill the hub
             print(f"scheduler: {e}", flush=True)
