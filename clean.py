@@ -38,6 +38,9 @@ TOP = [".git", "agent", "src", "scripts", "lib", "app", "mobile", "lessons", "de
 PROTECT = [".git", "CLAUDE.md", "AGENTS.md", "README.md", "ROLE.md", "notes.md", "MEMORY.md",
            ".env", ".env.*", "*token*", "*secret*", "*credential*", "*.pem", "*.key",
            "*.db", "*.sqlite", "*.sqlite3", "uploads.jsonl", "permissions*",
+           # chatbot memory (user 2026-12-08: "as long as we arent losing any memory from the chatbots"): never cleaned
+           "*memory*", "MEMORY*", "pm", "pm.bak*", "shared", "chat", "history", "jarvis", "inbox", "outbox",
+           "tasks.json", "report*.json", "corrections.md", "notes*", "*.jsonl", "brief*.json",
            "*.py", "*.sh", "*.js", "*.tsx", "*.jsx", "*.html", "*.css", "*.swift", "*.kt", "*.plist",   # code, wherever it is
            "pyproject.toml", "uv.lock", "package.json", "package-lock.json", "projects.json", "allowances.json"]
 
