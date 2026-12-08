@@ -83,6 +83,45 @@ def uploads(d, c):
     return L
 
 
+def campaign_posts(folder):
+    """Live view counts of a project's campaign posts only (uploads log rows with a "campaign"), newest first.
+    Used by the morning briefing (user 2026-12-08: "add the views count to the morning briefing", "only for campaigns")."""
+    d = Path(folder); cfgf = d / "agent" / "facts.json"
+    c = (json.loads(cfgf.read_text()) if cfgf.exists() else {}).get("uploads")
+    log = d / (c or {}).get("log", "data/uploads.jsonl")
+    if not c or not log.exists(): return []
+    posts, seen = [], set()
+    for line in reversed(log.read_text().splitlines()):          # newest entry for each URL wins
+        try: r = json.loads(line)
+        except ValueError: continue
+        url = (r.get("url") or "").strip()
+        if not r.get("campaign") or not url or url == "unknown" or url in seen: continue
+        seen.add(url)
+        if r.get("link_status") in ("dead", "deleted") or r.get("privacy") in ("deleted", "private"): continue
+        if not url.startswith("http"): continue
+        if c.get("campaigns_active") is not None and r["campaign"] not in c["campaigns_active"]: continue   # closed campaigns can't earn
+        posts.append(r)
+    ytdlp = d / c.get("ytdlp", ".venv/bin/yt-dlp")
+
+    def look(r):
+        row = {"campaign": r["campaign"], "platform": (r.get("platform") or "?").lower(), "url": r["url"],
+               "posted": (r.get("at") or "")[:16].replace("T", " "), "submitted": bool(r.get("submitted")),
+               "title": r.get("title") or "", "views": None, "note": ""}
+        if row["platform"] not in ("youtube", "tiktok") or not ytdlp.exists():
+            row["note"] = "check by hand"; return row
+        try:
+            p = subprocess.run([str(ytdlp), "--skip-download", "-j", "--no-warnings", r["url"]], capture_output=True, text=True, timeout=60)
+            i = json.loads(p.stdout.splitlines()[0])
+            row.update(views=i.get("view_count"), likes=i.get("like_count") or 0, title=row["title"] or (i.get("title") or "")[:60])
+        except Exception:
+            row["note"] = "not public yet" if r.get("privacy") in ("private", "scheduled") else "couldn't read"
+        return row
+
+    with ThreadPoolExecutor(6) as ex:
+        rows = list(ex.map(look, posts))
+    return sorted(rows, key=lambda x: x["posted"], reverse=True)
+
+
 # ─── an App Store app: listing + search ranks ─────────────────────
 def app_store(d, c):
     L, APP_ID, cc = [], int(c["app_id"]), c.get("country", "us")

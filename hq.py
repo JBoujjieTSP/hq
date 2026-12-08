@@ -1313,7 +1313,7 @@ def _wait_runs():
 def main():
     J.bind(sys.modules[__name__])
     argv = sys.argv[1:]
-    cmds = {"status", "projects", "add", "actions", "start", "stop", "run", "log", "serve", "passcode", "hook", "use", "statusline", "postq", "allowances", "stage", "jarvis", "pm", "tasks", "approve", "inbox", "outbox", "guest", "facts", "skeptic", "-h", "--help"}
+    cmds = {"status", "projects", "add", "actions", "start", "stop", "run", "log", "serve", "passcode", "hook", "use", "statusline", "postq", "allowances", "stage", "jarvis", "pm", "tasks", "approve", "inbox", "outbox", "guest", "facts", "skeptic", "clean", "-h", "--help"}
     if argv and argv[0] not in cmds:  # `hq my-app …` → open Claude there
         p = get_project(argv[0])
         os.chdir(p["dir"])
@@ -1340,6 +1340,9 @@ def main():
     a = sub.add_parser("hook"); a.add_argument("event", choices=["session-start", "prompt", "stop"])
     a = sub.add_parser("use"); a.add_argument("id"); a.add_argument("n", nargs="?", type=float, default=1); a.add_argument("note", nargs="?", default="")
     sub.add_parser("statusline"); sub.add_parser("allowances")
+    a = sub.add_parser("clean", help="files cleaner: plan, show, apply (needs the user's go-ahead), cancel")
+    a.add_argument("op", choices=["plan", "show", "apply", "cancel"]); a.add_argument("project", nargs="?", help="project (plan) or plan id")
+    a.add_argument("paths", nargs="*"); a.add_argument("--why"); a.add_argument("--ok"); a.add_argument("--by", default="terminal")
     a = sub.add_parser("postq"); a.add_argument("op", choices=["list", "add", "set", "posted", "submitted", "studio", "run"])
     a.add_argument("args", nargs="*")
     o = ap.parse_args(argv)
@@ -1406,6 +1409,10 @@ def main():
             u = "?" if a["used"] is None else f"{a['used']}{a['unit']}"
             print(f"{a['label']:<34} {u:>6}{'/' + str(a['cap']) + a['unit'] if a['cap'] else '':<8} "
                   f"{'↻ ' + a['resets'] if a['resets'] else '':<14} {a['note']}")
+    elif o.cmd == "clean":
+        import clean as C
+        C.H = sys.modules[__name__]
+        print(C.main(o))
     elif o.cmd == "postq":
         p = next((p for p in load_projects() if p.get("post_queue")), None)
         if not p: sys.exit("no project has a post queue")

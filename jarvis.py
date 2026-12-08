@@ -24,7 +24,7 @@ STAGES = ["idea", "building", "beta", "live"]
 LOCK = threading.Lock()
 DEFAULTS = {"daily_at": "08:30", "catchup_hours": 3, "max_5h": 70, "max_week": 80, "manual_max_5h": 90, "auto_pm_max": 2, "max_parallel": 2, "auto_inbox_per_day": 3}
 PM_TOOLS = ["Read", "Grep", "Glob", "Bash(git status*)", "Bash(git log*)", "Bash(git diff*)", "Bash(git show*)",
-            "Bash(ls *)", "Bash(wc *)", "Bash(hq log *)", "Bash(hq stage *)", "Bash(hq actions *)", "Bash(hq facts *)",
+            "Bash(ls *)", "Bash(wc *)", "Bash(hq log *)", "Bash(hq stage *)", "Bash(hq actions *)", "Bash(hq facts *)", "Bash(hq clean plan *)", "Bash(hq clean show*)", "Bash(hq clean apply *)", "Bash(hq clean cancel *)",
             "Bash(uv run pytest*)", "Bash(uv run python -m pytest*)", "Bash(pytest*)", "Bash(npm test*)"]
 WORK_TOOLS = ["Read", "Grep", "Glob", "Edit", "Write", "MultiEdit", "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)",
               "Bash(ls *)", "Bash(mkdir *)", "Bash(uv run pytest*)", "Bash(uv run python -m pytest*)", "Bash(pytest*)",
@@ -526,6 +526,13 @@ def brief(why="manual"):
         out = _claude(prompt, H.ROOT, None, disallow=["Bash", "Edit", "Write", "WebFetch", "WebSearch", "mcp__claude-in-chrome", "Agent", "Task"], timeout=900)
         j = _json_out(out) or {"headline": "Briefing could not be parsed.", "spoken": "", "projects": [], "raw": out[:1500]}
         j["at"] = now(); j["why"] = why
+        try:   # live view counts of campaign posts, straight from the public pages (not via Claude, so they can't be garbled)
+            import facts as F
+            cv = {p["name"]: F.campaign_posts(p["dir"]) for p in H.load_projects() if not p.get("private")}
+            j["campaign_views"] = {k: v for k, v in cv.items() if v}
+            j["campaign_views_at"] = now()
+        except Exception as e:
+            j["campaign_views_error"] = f"{type(e).__name__}: {e}"
         H._write_json(JD / "brief.json", j)
         (JD / "history").mkdir(exist_ok=True)
         (JD / "history" / f"{datetime.now():%Y-%m-%d_%H%M}.json").write_text(json.dumps(j, indent=1))

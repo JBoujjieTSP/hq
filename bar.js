@@ -54,6 +54,11 @@ function briefRender(d){
     <div class="hl">${esc(b.headline || "No briefing yet.")}</div>
     ${b.skipped ? `<div class="nx" style="color:var(--amb)">Last attempt skipped: ${esc(b.skipped)}</div>` : ""}
     ${at.length ? `<h4>NEEDS YOU</h4><ul>${at.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    ${Object.keys(b.campaign_views || {}).length ? `<h4>CAMPAIGN VIEWS${b.campaign_views_at ? ` <span style="font-weight:normal;opacity:.7">(live, ${esc(b.campaign_views_at)})</span>` : ""}</h4>`
+        + Object.entries(b.campaign_views).map(([proj, rows]) => `<div class="pj"><span class="n">${esc(nice(proj))}</span>`
+          + rows.map(r => `<div>${esc(r.campaign)} · ${esc(r.platform)} · <b>${r.views == null ? esc(r.note || "?") : Number(r.views).toLocaleString() + " views"}</b>`
+            + ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title || r.url)}</a>`
+            + `<span style="opacity:.7"> (posted ${esc(r.posted)}${r.submitted ? ", submitted" : ""})</span></div>`).join("") + `</div>`).join("") : ""}
     ${ps.length ? `<h4>PROJECTS</h4>` + ps.map(p => `<div class="pj"><span class="n">${esc(nice(p.name))}</span>${p.stage ? `<span class="st">${esc(String(p.stage).toUpperCase())}</span>` : ""}
         <div>${esc(p.status_line || "")}</div>${p.next ? `<div class="nx">Next: ${esc(p.next)}</div>` : ""}</div>`).join("") : ""}
     ${!ps.length && b.raw ? `<h4>WHAT CAME BACK</h4><div class="raw">${esc(String(b.raw).slice(0, 1500))}</div>` : ""}`;
